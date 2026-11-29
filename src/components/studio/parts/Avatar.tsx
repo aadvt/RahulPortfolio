@@ -28,7 +28,7 @@ import { Html, useGLTF } from '@react-three/drei';
 import { AVATAR } from '../spec';
 import { STOP_BY_ID, stopForView, useStudioUI, type StopId } from '../stops';
 import { useStudioView } from '../views';
-import { PHONE_POSITION, PHONE_TILT, useMobileFilm } from '../mobileFilm';
+import { BED_SEAT, PHONE_POSITION, PHONE_TILT, useMobileFilm } from '../mobileFilm';
 import { REELS } from '../media';
 import { useMonitor } from '../monitor';
 import { useAmbience } from '../ambience';
@@ -110,7 +110,7 @@ const grip = {
 };
 
 /** Place the wrist at the phone and keep the elbow bent down and outward. */
-function holdPhone(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, phone: THREE.Group, side: number) {
+function holdPhone(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, phone: THREE.Group, side: number, weight: number) {
   const { shoulder, elbow, wrist, reach, bend, fingers, handAxis, handRotation } = grip;
   upper.getWorldPosition(shoulder);
   lower.getWorldPosition(elbow);
@@ -128,14 +128,15 @@ function holdPhone(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, phone
   bend.set(side * 0.45, -1, -0.15);
   bend.addScaledVector(reach, -bend.dot(reach)).normalize();
   elbow.copy(reach).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2)));
-  aim(upper, lower, bend.copy(elbow).normalize());
-  aim(lower, hand, reach.multiplyScalar(distance).sub(elbow).normalize());
+  aim(upper, lower, bend.copy(elbow).normalize(), weight);
+  aim(lower, hand, reach.multiplyScalar(distance).sub(elbow).normalize(), weight);
 
   phone.localToWorld(fingers.set(-side * 0.053, 0.002, -0.004));
   hand.getWorldPosition(wrist);
   fingers.sub(wrist).normalize();
   handAxis.set(0, 1, 0).applyQuaternion(hand.getWorldQuaternion(handRotation));
-  rotateWorld(hand, _dq.setFromUnitVectors(handAxis, fingers));
+  const rotation = _dq.setFromUnitVectors(handAxis, fingers);
+  rotateWorld(hand, handRotation.identity().slerp(rotation, weight));
 }
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
@@ -169,6 +170,7 @@ export default function Avatar() {
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const root = useRef<THREE.Group>(null);
+  const openingTime = useRef(0);
   const phone = useRef<THREE.Group>(null);
   const mobileFilm = useMobileFilm();
   const track = useMonitor(s => s.track);
@@ -190,6 +192,8 @@ export default function Avatar() {
       metalness: 0,
       specularIntensity: 0.15,
       envMapIntensity: 2.2,
+      emissive: new THREE.Color().setRGB(0.009, 0.008, 0.007),
+      emissiveIntensity: 0,
     });
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -298,14 +302,18 @@ export default function Avatar() {
 
     /* where to look: at you from the overview, at the object at a stop */
     const stop = stopForView(useStudioView.getState().view);
-    const seated = mobileFilm && stop === 'work';
-    const centered = mobileFilm && stop === 'home';
+    const bedside = mobileFilm && (stop === 'work' || stop === 'home');
+    if (bedside && landed) openingTime.current = Math.min(2.3, openingTime.current + dt * (stop === 'work' ? 1.75 : 1));
+    if (bedside && stop === 'work' && !landed) openingTime.current = 2.3;
+    material.emissiveIntensity = bedside ? 1 : 0;
+    const sit = bedside ? (still ? 1 : THREE.MathUtils.smoothstep(openingTime.current, 0.55, 2.3)) : 0;
+    const knee = sit * 1.5;
     g.position.set(
-      seated ? 1.64 : centered ? 0.57 : AVATAR.x,
-      seated ? -0.32 : 0,
-      seated ? -0.06 : centered ? -0.47 : AVATAR.z,
+      bedside ? BED_SEAT.x : AVATAR.x,
+      bedside ? -BED_SEAT.drop * (1 - Math.cos(knee)) / (1 - Math.cos(1.5)) : 0,
+      bedside ? BED_SEAT.z + 0.4 * (1 - Math.sin(knee) / Math.sin(1.5)) : AVATAR.z,
     );
-    if (phone.current) phone.current.visible = seated;
+    if (phone.current) phone.current.visible = bedside && sit > 0.9;
     const target = stop === 'home' || hover ? camera.position : tmp.v.set(...STOP_BY_ID[stop].anchor);
 
     bones.Head.getWorldPosition(tmp.head);
@@ -318,7 +326,7 @@ export default function Avatar() {
     L.yaw += (THREE.MathUtils.clamp(yaw - L.body, -1.0, 1.0) - L.yaw) * k;
     L.pitch += (pitch - L.pitch) * k;
 
-    g.rotation.y = seated ? 0 : AVATAR.face + L.body;
+    g.rotation.y = bedside ? 0 : AVATAR.face + L.body;
     g.updateMatrixWorld(true);
 
     /* rest pose, then layer on top of it */
@@ -330,7 +338,7 @@ export default function Avatar() {
     const right = tmp.right.set(-1, 0, 0).applyQuaternion(tmp.q); // his right is -X
     const local = (x: number, y: number, z: number) => tmp.dir.set(x, y, z).normalize().applyQuaternion(tmp.q);
 
-    if (seated) {
+    if (bedside) {
       const heldPhone = phone.current;
       if (heldPhone) {
         tmp.v.set(...PHONE_POSITION);
@@ -339,11 +347,17 @@ export default function Avatar() {
       }
       for (const side of ['L', 'R'] as const) {
         const sign = side === 'L' ? 1 : -1;
-        aim(bones[`UpperLeg.${side}`], bones[`LowerLeg.${side}`], local(sign * 0.12, -0.06, 1));
+        aim(bones[`UpperLeg.${side}`], bones[`LowerLeg.${side}`], local(sign * 0.12, -Math.cos(knee), Math.sin(knee)), Math.min(1, sit * 4));
         aim(bones[`LowerLeg.${side}`], bones[`Foot.${side}`], local(0, -1, 0.06));
-        if (heldPhone) holdPhone(bones[`UpperArm.${side}`], bones[`LowerArm.${side}`], bones[`Hand.${side}`], heldPhone, sign);
+        const upper = bones[`UpperArm.${side}`];
+        const lower = bones[`LowerArm.${side}`];
+        const hand = bones[`Hand.${side}`];
+        aim(upper, lower, local(sign * 0.3, -1, 0.02));
+        aim(lower, hand, local(sign * 0.16, -1, 0.2));
+        const grasp = THREE.MathUtils.smoothstep(sit, 0.35, 0.95);
+        if (heldPhone && grasp > 0) holdPhone(upper, lower, hand, heldPhone, sign, grasp);
       }
-      turn(bones.Head, right, -0.38);
+      turn(bones.Head, right, -0.38 * sit);
       return;
     }
 

@@ -1846,13 +1846,14 @@
 .feedSlot {
   position: absolute;
   top: 0;
-  width: 90vw;
+  width: 0;
   transform: translateX(-50%);
   overflow: hidden;
   pointer-events: none;
 }
 .filmLeader {
-  transform: translateY(-100%);
+  transform: translate3d(0, -100%, 0);
+  visibility: hidden;
   box-sizing: border-box;
   height: 54svh;
   padding: 10px 18px;

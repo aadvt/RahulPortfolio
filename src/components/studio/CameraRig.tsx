@@ -29,11 +29,20 @@ import gsap from 'gsap';
 import { VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
 import { TOUR, LAST, WORK_STOP, REEL_STOP, REEL_CAMERA_HOLD, stopIndex, bindTourInput } from './tour';
-import { SHOULDER_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+import { BED_SEAT, SHOULDER_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+
+const mobileOverview: View = {
+  ...VIEWS.hero,
+  target: [BED_SEAT.x - 0.15, 0.91, 0.05],
+};
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
 function tourView(view: keyof typeof VIEWS) {
-  return view === 'monitor' && usesMobileFilm() ? SCREEN_VIEW : VIEWS[view];
+  if (usesMobileFilm()) {
+    if (view === 'monitor') return SCREEN_VIEW;
+    if (view === 'hero') return mobileOverview;
+  }
+  return VIEWS[view];
 }
 import { panelInset } from './hud/layout';
 
@@ -138,7 +147,7 @@ export default function CameraRig() {
   /* ---------------------------------------------------------------- */
 
   /** Fly to `v`. `from` overrides the start (used by the intro). */
-  const fly = (v: View, opts: { duration?: number; delay?: number; ease?: string; lift?: number; onDone?: () => void } = {}) => {
+  const fly = (v: View, opts: { duration?: number; delay?: number; ease?: string; lift?: number; onProgress?: (k: number) => void; onDone?: () => void } = {}) => {
     const c = controls.current;
     if (!c) {
       // Controls not mounted yet: place the camera outright rather than drop
@@ -169,6 +178,7 @@ export default function CameraRig() {
     const lift = opts.lift ?? THREE.MathUtils.clamp((dist - 1.2) * 0.12, 0, 0.55);
 
     const apply = (k: number) => {
+      opts.onProgress?.(k);
       cam.position.lerpVectors(p0, p1, k);
       cam.position.y += Math.sin(Math.PI * k) * lift;
       c.target.lerpVectors(t0, t1, k);
@@ -216,26 +226,52 @@ export default function CameraRig() {
   const flyView = (id: keyof typeof VIEWS, opts: Parameters<typeof fly>[1] = {}) => {
     setPhoneFocus(false);
     const v = tourView(id);
-    if (v !== SCREEN_VIEW) return fly(v, opts);
-    fly(SHOULDER_VIEW, {
-      ...opts,
-      onDone: () => fly(SCREEN_VIEW, {
-        duration: 2,
-        delay: PHONE_SHOULDER_SECONDS,
-        ease: 'power2.inOut',
+    const travel = () => {
+      if (v !== SCREEN_VIEW) return fly(v, opts);
+      fly(SHOULDER_VIEW, {
+        ...opts,
+        onDone: () => fly(SCREEN_VIEW, {
+          duration: 2,
+          delay: PHONE_SHOULDER_SECONDS,
+          ease: 'power2.inOut',
+          lift: 0,
+          onDone: () => {
+            setPhoneFocus(true);
+            opts.onDone?.();
+          },
+        }),
+      });
+    };
+    if (id === 'archive') {
+      const from = THREE.MathUtils.clamp(TOUR.p, REEL_STOP - 1, REEL_STOP + REEL_CAMERA_HOLD);
+      return fly(v, {
+        ...opts,
+        onProgress: (k) => { TOUR.p = THREE.MathUtils.lerp(from, REEL_STOP, k); },
+      });
+    }
+    const rewindAt = REEL_STOP + REEL_CAMERA_HOLD;
+    const from = TOUR.p;
+    if (from >= REEL_STOP && from < rewindAt && !prefersReducedMotion() && controls.current) {
+      return fly({
+        ...VIEWS.archive,
+        position: cam.position.toArray(),
+        target: controls.current.target.toArray(),
+        fov: VIEWS.archive.fov,
+      }, {
+        duration: 0.85,
         lift: 0,
-        onDone: () => {
-          setPhoneFocus(true);
-          opts.onDone?.();
-        },
-      }),
-    });
+        ease: 'none',
+        onProgress: (k) => { TOUR.p = THREE.MathUtils.lerp(from, rewindAt, k); },
+        onDone: travel,
+      });
+    }
+    travel();
   };
 
   // Park the camera outside the diorama until the scene is ready.
   useEffect(() => {
     const c = controls.current;
-    const v = VIEWS.hero;
+    const v = tourView('hero');
     const target = new THREE.Vector3(...v.target);
     const out = new THREE.Vector3(...v.position).sub(target).multiplyScalar(1.08).add(target);
     out.y += 0.35;

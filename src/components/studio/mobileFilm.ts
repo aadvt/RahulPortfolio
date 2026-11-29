@@ -19,6 +19,7 @@ export const PHONE_POSITION = [1.62, 0.91, 0.34] as const;
 export const PHONE_TILT = 0.9;
 /** Screen size (landscape), metres. */
 export const PHONE_SCREEN = [0.148, 0.066] as const;
+export const BED_SEAT = { x: 1.64, z: -0.06, drop: 0.32 } as const;
 
 /** Screen normal: up and back toward Rahul (he faces +Z). */
 const NORMAL = [0, Math.sin(PHONE_TILT), -Math.cos(PHONE_TILT)] as const;
