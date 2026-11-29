@@ -14,6 +14,64 @@ import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
 import { CONTENT } from './Content';
 import { PANEL_STOPS } from './layout';
+import { useAmbience, clockLabel } from '../ambience';
+import { setSoundOn, sfx } from '../sound';
+import { TOUR } from '../tour';
+
+/** Flip the room's sound; called from a click or key, so audio may start. */
+function toggleSound() {
+  const { muted, setMuted } = useAmbience.getState();
+  setMuted(!muted);
+  setSoundOn(muted);
+}
+
+function toggleLights() {
+  useAmbience.getState().toggleLights();
+  sfx.toggle();
+}
+
+/* ------------------------------------------------------------------ */
+/* Room controls: the visitor's clock, the light switch, sound          */
+/* ------------------------------------------------------------------ */
+
+function RoomControls() {
+  const hour = useAmbience((s) => s.hour);
+  const phase = useAmbience((s) => s.phase);
+  const lightsOn = useAmbience((s) => s.lightsOn);
+  const muted = useAmbience((s) => s.muted);
+  return (
+    <>
+      <span className={`${styles.tc} ${styles.clock}`} title="Your local time, outside the window">
+        {clockLabel(hour)} · {phase}
+      </span>
+      {/* On phones the words drop and the glyphs carry the meaning. */}
+      <button
+        type="button"
+        className={`${styles.btn} ${lightsOn ? '' : styles.btnHot}`}
+        onClick={toggleLights}
+        aria-pressed={!lightsOn}
+        aria-label={lightsOn ? 'Turn the lights off' : 'Turn the lights on'}
+      >
+        <span className={styles.btnGlyph} aria-hidden="true">
+          ◐
+        </span>
+        <span className={styles.btnWord}>{lightsOn ? 'Lights' : 'Neon'}</span> <span className={styles.kbd}>L</span>
+      </button>
+      <button
+        type="button"
+        className={`${styles.btn} ${muted ? '' : styles.btnHot}`}
+        onClick={toggleSound}
+        aria-pressed={!muted}
+        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
+      >
+        <span className={styles.btnGlyph} aria-hidden="true">
+          ♪
+        </span>
+        <span className={styles.btnWord}>Sound {muted ? 'off' : 'on'}</span> <span className={styles.kbd}>M</span>
+      </button>
+    </>
+  );
+}
 
 /* ------------------------------------------------------------------ */
 /* Timecode                                                            */
@@ -47,6 +105,40 @@ function Timecode() {
 }
 
 /* ------------------------------------------------------------------ */
+/* Walk progress                                                       */
+/* ------------------------------------------------------------------ */
+
+/**
+ * A red line along the top of the stop rail that follows the camera along the
+ * walk, so scrolling reads as moving through the room. Its end sits under the
+ * stop the camera is at, and slides between stops as the scroll scrubs.
+ */
+function TourTrack({ list }: { list: React.RefObject<HTMLOListElement | null> }) {
+  const bar = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    let raf = 0;
+    let last = -1;
+    const tick = () => {
+      raf = requestAnimationFrame(tick);
+      const items = list.current?.querySelectorAll<HTMLElement>('[data-stop]');
+      if (!items?.length || !bar.current) return;
+      const p = TOUR.p;
+      if (Math.abs(p - last) < 1e-4) return;
+      last = p;
+      const i = Math.min(items.length - 1, Math.floor(p));
+      const a = items[i];
+      const b = items[Math.min(items.length - 1, i + 1)];
+      const end = (el: HTMLElement) => el.offsetLeft + el.offsetWidth;
+      const x = end(a) + (end(b) - end(a)) * (p - i);
+      bar.current.style.transform = `scaleX(${x})`;
+    };
+    raf = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(raf);
+  }, [list]);
+  return <span className={styles.navTrack} ref={bar} aria-hidden="true" />;
+}
+
+/* ------------------------------------------------------------------ */
 /* Scene title                                                         */
 /* ------------------------------------------------------------------ */
 
@@ -77,7 +169,12 @@ function Title({ id }: { id: StopId }) {
         </span>
       </h1>
       <p className={styles.titleLine}>{stop.line}</p>
-      {!atStop && <span className={styles.scribble}>click anything that glows →</span>}
+      {!atStop && (
+        <div className={styles.overviewActions}>
+          <button type="button" onClick={() => goToStop('work')}>Watch selected films <span aria-hidden="true">↗</span></button>
+          <button type="button" onClick={() => goToStop('contact')}>Get in touch</button>
+        </div>
+      )}
     </div>
   );
 }
@@ -183,7 +280,15 @@ export default function StudioHud() {
         ui.setListOpen(!ui.listOpen);
         return;
       }
+      if (e.key === 'm' || e.key === 'M') {
+        toggleSound();
+        return;
+      }
       if (ui.listOpen) return;
+      if (e.key === 'l' || e.key === 'L') {
+        toggleLights();
+        return;
+      }
 
       // While the reel is up, the player owns the arrows (seek / volume).
       const playerOwnsArrows = useMonitor.getState().on;
@@ -237,7 +342,7 @@ export default function StudioHud() {
           </span>
           <span className={styles.brandSub}>
             <span className={styles.brandBack}>← Site</span>
-            <span>Studio / vol.01</span>
+            <span>Independent studio</span>
           </span>
         </Link>
 
@@ -247,6 +352,7 @@ export default function StudioHud() {
             <span>Rec</span>
           </span>
           <Timecode />
+          <RoomControls />
           <button
             type="button"
             className={styles.btn}
@@ -275,8 +381,11 @@ export default function StudioHud() {
       {/* keyboard hints */}
       <div className={`${styles.navHint} ${(framed && !panelHidden) || stop.id === 'work' ? styles.navHintOff : ''}`} aria-hidden="true">
         <span>
+          <span className={styles.kbd}>scroll</span> walk
+        </span>
+        <span>
           <span className={styles.kbd}>←</span>
-          <span className={styles.kbd}>→</span> walk
+          <span className={styles.kbd}>→</span> step
         </span>
         <span>
           <span className={styles.kbd}>0</span>–<span className={styles.kbd}>6</span> jump
@@ -284,7 +393,7 @@ export default function StudioHud() {
         <span>
           <span className={styles.kbd}>esc</span> overview
         </span>
-        <span>drag · orbit</span>
+        <span>drag orbit</span>
       </div>
 
       {/* stop rail */}
@@ -293,6 +402,7 @@ export default function StudioHud() {
           ←
         </button>
         <ol className={styles.navList} ref={rail}>
+          <TourTrack list={rail} />
           {STOPS.map((s) => (
             <li key={s.id} data-stop={s.id}>
               <button

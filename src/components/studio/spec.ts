@@ -193,6 +193,8 @@ export const SIGN = { z: -1.3, y: 2.6, width: 0.58, height: 0.32 } as const;
 /** Poster + floating shelf on the plain south stretch of the west wall. */
 export const POSTER = { z: 0.82, y: 1.92, width: 0.40, height: 0.54 } as const;
 export const WALL_SHELF = { z: 0.86, y: 1.32, width: 0.46, depth: 0.16 } as const;
+/** Main light switch on the west wall, between the alcove and the poster. */
+export const SWITCH = { z: 0.42, y: 1.15 } as const;
 
 /* ------------------------------------------------------------------ */
 /* FLOOR                                                               */
@@ -254,6 +256,12 @@ export const BADGE_NORMAL: [number, number, number] = (() => {
 export const DUFFEL = { x: -2.3, z: 1.34, rot: 0.42 } as const;
 export const SKATE = { z: 0.6, lean: 0.13 } as const;
 export const SNEAKERS = { x: 1.94, z: 0.48 } as const;
+/**
+ * Where Rahul stands: on the rug, framed by the bathroom doorway from the hero
+ * camera, clear of every hotspot and out of shot in the close-up stops.
+ * `face` is his resting yaw — turned towards the hero camera.
+ */
+export const AVATAR = { x: -1.1, z: 0.45, face: 1.19, scale: 0.94 } as const;
 
 /** Diorama base slab the room sits on (visible from the hero camera). */
 export const BASE = { overhang: 0.5, thickness: 0.18, chamfer: 0.62 } as const;

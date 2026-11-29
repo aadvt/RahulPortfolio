@@ -52,8 +52,10 @@ const VOLUMES: Volume[] = [
   },
   {
     id: 'contact',
-    center: [WIN.centerX + 0.12, (WIN.sill + WIN.head) / 2, -HALF_D + 0.04],
-    size: [WIN.width + 0.5, WIN.head - WIN.sill, 0.16],
+    // Stops at the window's east frame: the neon bolt on the pier beyond it is
+    // a toy of its own and needs its clicks.
+    center: [WIN.centerX - 0.04, (WIN.sill + WIN.head) / 2, -HALF_D + 0.04],
+    size: [WIN.width + 0.08, WIN.head - WIN.sill, 0.16],
     pin: [WIN.centerX, WIN.head + 0.14, -HALF_D + 0.08],
   },
 ];

@@ -8,10 +8,14 @@
  */
 
 import * as THREE from 'three';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { LAUNDRY as L, NIGHTSTAND as N, BOLT, HALF_W, HALF_D, C } from '../spec';
 import { mat, plain, glow, Panel, Slab, Cyl, Halo, useNeonGeometry } from '../kit';
 import { M, ShelfLED, Lantern, Basket, TowelStack, Bottle, StorageBox, Plant } from './common';
+import { Live } from '../bake/Live';
+import { toy } from '../interact';
+import { sfx } from '../sound';
 
 const walnut = (u: number, v: number) => mat('walnut', { repeat: [u, v], normalScale: 0.7 });
 const stone = (u: number, v: number) => mat('travertine', { repeat: [u, v], tint: '#9c9184', normalScale: 0.9 });
@@ -33,10 +37,9 @@ function Machine({ x, y, size }: { x: number; y: number; size: number }) {
         color: '#10151c',
         roughness: 0.06,
         metalness: 0.1,
-        transmission: 0.4,
-        thickness: 0.03,
+        // Tinted, not transmissive — see the tower glass in Desk.tsx.
         transparent: true,
-        opacity: 0.72,
+        opacity: 0.78,
       }),
     []
   );
@@ -49,7 +52,7 @@ function Machine({ x, y, size }: { x: number; y: number; size: number }) {
       <Panel size={[size - 0.03, size - 0.03, 0.02]} position={[0, 0, 0.004]} material={plain('#9ea2a7', 0.4, 0.8)} radius={0.008} />
       {/* control strip */}
       <Slab size={[size - 0.07, 0.07, 0.014]} position={[0, size / 2 - 0.058, 0.014]} material={plain('#5c6067', 0.35, 0.85)} />
-      <mesh position={[size * 0.24, size / 2 - 0.058, 0.023]} material={glow('#7fd6ff', 0.85)}>
+      <mesh position={[size * 0.24, size / 2 - 0.058, 0.023]} material={glow('#7fd6ff', 0.85, 'device')}>
         <planeGeometry args={[0.07, 0.024]} />
       </mesh>
       <Cyl
@@ -226,16 +229,40 @@ const BOLT_PATH: [number, number][] = [
   [-0.012, -0.045],
 ];
 
+/** How long a tap makes the tube stutter. */
+const FLICKER = 0.9;
+
 export function NeonBolt() {
   const s = BOLT.height / 0.52;
   const geo = useNeonGeometry(BOLT_PATH, 0.012, true);
   const tube = useMemo(() => glow(C.neon, 3.6), []);
+  const lit = useRef<THREE.Group>(null);
+  const t = useRef(-1);
+  const handlers = toy(() => {
+    if (t.current >= 0) return;
+    t.current = 0;
+    sfx.buzz();
+  });
+
+  // A tap knocks the tube: it stutters off and on, then catches. Visibility
+  // only — unlit materials, so no shader cost.
+  useFrame((_, dt) => {
+    if (!lit.current || t.current < 0) return;
+    t.current += dt;
+    const done = t.current >= FLICKER;
+    lit.current.visible = done || Math.sin(t.current * 70) * Math.sin(t.current * 23) > -0.2;
+    if (done) t.current = -1;
+  });
 
   return (
-    <group position={[BOLT.x, BOLT.y, -HALF_D + 0.03]} scale={s}>
-      <mesh geometry={geo} material={tube} />
-      <Halo size={[0.62, 0.86]} position={[0, 0, 0.01]} color={C.neon} opacity={0.55} />
-      <pointLight position={[0, 0, 0.3]} color={C.neon} intensity={1.2} distance={2.6} decay={2} />
+    <group name="toy:neon" position={[BOLT.x, BOLT.y, -HALF_D + 0.03]} scale={s} {...handlers}>
+      <group ref={lit}>
+        <mesh geometry={geo} material={tube} />
+        <Halo size={[0.62, 0.86]} position={[0, 0, 0.01]} color={C.neon} opacity={0.55} />
+      </group>
+      <Live>
+        <pointLight position={[0, 0, 0.3]} color={C.neon} intensity={1.2} distance={2.6} decay={2} userData={{ bake: 'neon' }} />
+      </Live>
     </group>
   );
 }

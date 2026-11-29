@@ -40,7 +40,7 @@ export const STOPS: Stop[] = [
     code: '00',
     title: 'Studio',
     object: 'The room',
-    line: 'Walk the room. Every object opens a part of the portfolio.',
+    line: 'Rahul is a digital designer and art director working across film, identity and motion.',
     view: 'hero',
     anchor: [0, 1.2, 0],
   },

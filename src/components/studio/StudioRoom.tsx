@@ -12,6 +12,9 @@
 import dynamic from 'next/dynamic';
 import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
 import { useStudioView } from './views';
+import { loadLightmaps, useLightmaps } from './bake/lightmaps';
+import { startClock, useAmbience } from './ambience';
+import { setSoundOn, setCityLevel, sfx } from './sound';
 import { useMonitor } from './monitor';
 import { useStudioUI, STOPS, stopForView } from './stops';
 import StudioHud from './hud/StudioHud';
@@ -58,12 +61,44 @@ export default function StudioRoom() {
   // The canvas mounts a beat after first paint: building the room blocks the
   // main thread, and the loader must already be on screen when it does.
   const [mount, setMount] = useState(false);
+  // Which lights the room is built with depends on whether the bake loads, so
+  // the canvas waits for the answer (it arrives well inside the loader's count).
+  const lighting = useLightmaps((s) => s.status);
   const [size, setSize] = useState({ w: 1440, h: 900 });
+
+  useEffect(() => startClock(), []);
+
+  // Sound. A remembered "on" can only start inside a gesture, so the first
+  // tap or key does it; after that, moves between stops whoosh and the city
+  // swells at the window.
+  useEffect(() => {
+    const kick = () => {
+      if (!useAmbience.getState().muted) setSoundOn(true);
+    };
+    window.addEventListener('pointerdown', kick, { once: true });
+    window.addEventListener('keydown', kick, { once: true });
+    const offView = useStudioView.subscribe((s, prev) => {
+      if (s.view === prev.view) return;
+      sfx.whoosh();
+      setCityLevel(stopForView(s.view) === 'contact');
+    });
+    const offHover = useStudioUI.subscribe((s, prev) => {
+      if (s.hover && s.hover !== prev.hover) sfx.hover();
+    });
+    return () => {
+      window.removeEventListener('pointerdown', kick);
+      window.removeEventListener('keydown', kick);
+      offView();
+      offHover();
+    };
+  }, []);
 
   useEffect(() => {
     const ok = hasWebGL();
     setGl(ok);
     if (!ok) useStudioUI.getState().setFailed();
+    else loadLightmaps();
+    if (process.env.NODE_ENV !== 'production') import('./bake/exportScene').then((m) => m.register());
     let t = 0;
     const r = requestAnimationFrame(() => requestAnimationFrame(() => (t = window.setTimeout(() => setMount(true), 350))));
     return () => {
@@ -123,7 +158,7 @@ export default function StudioRoom() {
   return (
     <div className={styles.root} style={vars}>
       <div className={styles.canvas} aria-hidden="true">
-        {gl && mount && !failed && (
+        {gl && mount && !failed && (lighting === 'baked' || lighting === 'realtime') && (
           <CanvasBoundary>
             <StudioCanvas />
           </CanvasBoundary>

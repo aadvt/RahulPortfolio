@@ -10,6 +10,7 @@ import { TAG, SIGN, POSTER, WALL_SHELF, HALF_W, HALF_D, C } from '../spec';
 import { mat, plain, glow, Panel, Slab, Cyl, Halo, useNeonGeometry } from '../kit';
 import { M, Lantern, Plant } from './common';
 import { tagTexture, posterTexture } from '../textures';
+import { Live } from '../bake/Live';
 
 /* ------------------------------------------------------------------ */
 /* Spray tag                                                           */
@@ -114,7 +115,9 @@ export function WaveSign() {
       <mesh geometry={border} material={tube} />
       <mesh geometry={wave} material={tube} />
       <Halo size={[1.0, 0.72]} position={[0, 0, 0.01]} color={C.neonBlue} opacity={0.5} />
-      <pointLight position={[0, 0, 0.3]} color={C.neonBlue} intensity={1.4} distance={3} decay={2} />
+      <Live>
+        <pointLight position={[0, 0, 0.3]} color={C.neonBlue} intensity={1.4} distance={3} decay={2} userData={{ bake: 'neon' }} />
+      </Live>
     </group>
   );
 }

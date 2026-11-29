@@ -102,6 +102,7 @@ export default function FocusLight() {
         decay={2}
         distance={7}
         color="#fff0de"
+        userData={{ bake: 'live' }}
       />
       <primitive object={aim} />
     </>

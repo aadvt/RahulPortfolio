@@ -14,6 +14,7 @@ import { mat, plain, glow, Panel, Slab, Cyl, Ball, Halo } from '../kit';
 import { M, Mug, Plant } from './common';
 import { towerGlowTexture } from '../textures';
 import MonitorScreen from '../parts/MonitorScreen';
+import { Live } from '../bake/Live';
 
 const W = D.x1 - D.x0;
 const CX = (D.x0 + D.x1) / 2;
@@ -101,7 +102,7 @@ function Speaker({ x, z, flip = 1 }: { x: number; z: number; flip?: number }) {
         material={plain('#3a3d44', 0.4, 0.6)}
         segments={14}
       />
-      <mesh position={[0, 0.03, 0.079]} material={glow('#ff7a2a', 1.4)}>
+      <mesh position={[0, 0.03, 0.079]} material={glow('#ff7a2a', 1.4, 'device')}>
         <sphereGeometry args={[0.0055, 8, 6]} />
       </mesh>
     </group>
@@ -117,7 +118,7 @@ function Keyboard({ x, z }: { x: number; z: number }) {
   const board = 0.052;
 
   const keyMats = useMemo(
-    () => ['#ff3a6e', '#ff8a2a', '#ffd93a', '#4ade8a', '#3aa8ff', '#9a5cff'].map((c) => glow(c, 0.62)),
+    () => ['#ff3a6e', '#ff8a2a', '#ffd93a', '#4ade8a', '#3aa8ff', '#9a5cff'].map((c) => glow(c, 0.62, 'device')),
     []
   );
 
@@ -155,7 +156,7 @@ function Keyboard({ x, z }: { x: number; z: number }) {
         </mesh>
       ))}
       <Halo size={[0.52, 0.24]} position={[0, 0.026, 0.01]} rotation={[-Math.PI / 2, 0, 0]} color="#b070ff" opacity={0.3} />
-      <mesh position={[0, 0.017, -0.058]} material={glow('#7fd6ff', 0.9)}>
+      <mesh position={[0, 0.017, -0.058]} material={glow('#7fd6ff', 0.9, 'device')}>
         <boxGeometry args={[cols * kw, 0.003, 0.004]} />
       </mesh>
     </group>
@@ -182,7 +183,9 @@ function DeskLamp({ x, z }: { x: number; z: number }) {
           <sphereGeometry args={[0.019, 12, 10]} />
         </mesh>
       </group>
-      <pointLight position={[0.29, 0.3, 0.05]} color="#ffbe86" intensity={2.8} distance={3.0} decay={2} />
+      <Live>
+        <pointLight position={[0.29, 0.3, 0.05]} color="#ffbe86" intensity={2.8} distance={3.0} decay={2} />
+      </Live>
     </group>
   );
 }
@@ -196,10 +199,10 @@ function Tower() {
         color: '#0d0f18',
         roughness: 0.05,
         metalness: 0.1,
-        transmission: 0.55,
-        thickness: 0.02,
+        // Plain tinted glass, not transmission: a transmissive material makes
+        // three draw the whole room a second time every frame for its refraction.
         transparent: true,
-        opacity: 0.55,
+        opacity: 0.5,
         side: THREE.DoubleSide,
       }),
     []
@@ -225,7 +228,9 @@ function Tower() {
         <planeGeometry args={[t.w - 0.014, t.h - 0.02]} />
       </mesh>
       <Halo size={[0.52, 0.56]} position={[0, t.h / 2, t.d / 2 + 0.02]} color={C.rgb} opacity={0.3} />
-      <pointLight position={[0, t.h / 2, t.d / 2 + 0.1]} color={C.rgb} intensity={0.45} distance={1.0} decay={2} />
+      <Live>
+        <pointLight position={[0, t.h / 2, t.d / 2 + 0.1]} color={C.rgb} intensity={0.45} distance={1.0} decay={2} />
+      </Live>
     </group>
   );
 }
@@ -312,7 +317,7 @@ export default function Desk() {
       {/* mouse */}
       <group position={[CX + 0.42, TOP + 0.004, ZC + 0.1]}>
         <Ball r={0.036} scale={[0.72, 0.5, 1.15]} position={[0, 0.016, 0]} material={M.blackMatte} />
-        <mesh position={[0, 0.005, 0]} material={glow('#8a3cff', 0.9)}>
+        <mesh position={[0, 0.005, 0]} material={glow('#8a3cff', 0.9, 'device')}>
           <boxGeometry args={[0.05, 0.002, 0.075]} />
         </mesh>
       </group>
@@ -329,7 +334,7 @@ export default function Desk() {
       <Mug position={[D.x0 + 0.66, TOP, ZC + 0.19]} />
       <group position={[D.x1 - 0.24, TOP + 0.006, ZC + 0.1]} rotation={[0, -0.35, 0]}>
         <Panel size={[0.072, 0.008, 0.148]} material={M.blackMatte} radius={0.008} />
-        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glow('#3f6fd8', 0.7)}>
+        <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glow('#3f6fd8', 0.7, 'device')}>
           <planeGeometry args={[0.062, 0.134]} />
         </mesh>
       </group>

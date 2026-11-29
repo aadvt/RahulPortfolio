@@ -8,7 +8,13 @@
  * strip light above it grazes the shoulders.
  */
 
-import { useMemo } from 'react';
+import * as THREE from 'three';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { useStudioUI, stopForView } from '../stops';
+import { useStudioView } from '../views';
+import { BAKE_EXPORT } from '../bake/lightmaps';
+import { prefersReducedMotion } from '../interact';
 import { mat, plain, Panel, Cyl } from '../kit';
 import { mulberry32 } from '../noise';
 
@@ -38,7 +44,10 @@ function Garment({
   length,
   tilt,
   depth,
+  hang,
 }: {
+  /** Receives the hanger's group so the rail can swing it. */
+  hang: (g: THREE.Group | null) => void;
   x: number;
   railY: number;
   z: number;
@@ -52,7 +61,7 @@ function Garment({
   const shoulder = railY - 0.075;
 
   return (
-    <group position={[x, 0, z]} rotation={[0, 0, tilt]}>
+    <group ref={hang} position={[x, 0, z]} rotation={[0, 0, tilt]}>
       {/* hanger: hook + the two shoulder wires */}
       <mesh position={[0, railY + 0.012, 0]} rotation={[Math.PI / 2, 0, 0]} material={wire} castShadow={false}>
         <torusGeometry args={[0.018, 0.0022, 6, 14, Math.PI * 1.5]} />
@@ -134,10 +143,34 @@ export default function Garments({
     });
   }, [count, width, seed]);
 
+  // Everything swings from the rail: a slow idle drift, and a livelier sway
+  // while the rack is under the pointer or in focus. Pivot is the hook, so
+  // the group's origin is lifted to the rail.
+  const hangers = useRef<(THREE.Group | null)[]>([]);
+  const still = useMemo(() => BAKE_EXPORT || prefersReducedMotion(), []);
+  const energy = useRef(0);
+  useFrame(({ clock }, dt) => {
+    if (still) return;
+    const ui = useStudioUI.getState();
+    const active = ui.hover === 'rack' || stopForView(useStudioView.getState().view) === 'rack';
+    energy.current += ((active ? 1 : 0) - energy.current) * (1 - Math.exp(-dt * 2.5));
+    const amp = 0.008 + 0.05 * energy.current;
+    const t = clock.elapsedTime;
+    items.forEach((g, i) => {
+      const h = hangers.current[i];
+      if (!h) return;
+      const phase = i * 1.7;
+      h.rotation.z = g.tilt + amp * Math.sin(t * 1.6 + phase);
+      h.rotation.x = amp * 0.6 * Math.sin(t * 1.1 + phase * 0.7);
+    });
+  });
+
   return (
     <group>
       {items.map((g, i) => (
-        <Garment key={i} railY={railY} z={z} {...g} />
+        <group key={i} position={[0, railY, 0]}>
+          <Garment hang={(el) => (hangers.current[i] = el)} railY={0} z={z} {...g} />
+        </group>
       ))}
       {/* a couple of spare hangers pushed to the end of the rail */}
       {[-width / 2 - 0.02, -width / 2 - 0.05].map((x, i) => (

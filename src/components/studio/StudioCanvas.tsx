@@ -1,7 +1,7 @@
 'use client';
 
 import * as THREE from 'three';
-import { Suspense, useEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
@@ -11,6 +11,8 @@ import Hotspots from './Hotspots';
 import FocusLight from './FocusLight';
 import { VIEWS } from './views';
 import { useStudioUI } from './stops';
+import { applyLightmaps, useLightmaps } from './bake/lightmaps';
+import AmbienceRig from './AmbienceRig';
 
 /**
  * Mounted inside the same Suspense boundary as the room, so it only starts
@@ -58,12 +60,38 @@ function PauseWhenCovered() {
   return null;
 }
 
+/**
+ * Swaps the room onto its baked lightmaps. Sits after the room in the same
+ * Suspense boundary, so its layout effect runs once every mesh exists and
+ * before the first frame is drawn.
+ */
+function ApplyLightmaps() {
+  const scene = useThree((s) => s.scene);
+  useLayoutEffect(() => {
+    if (useLightmaps.getState().status === 'baked') applyLightmaps(scene);
+  }, [scene]);
+  return null;
+}
+
 /** Phones and tablets: no MSAA, a lower pixel-ratio ceiling. */
 const coarse = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
+/**
+ * Never render above the screen's own density, and cap it even on retina: the
+ * grain overlay and the bloom soften everything past ~1.5x anyway, and on an
+ * integrated GPU a 2.5K buffer was the difference between 3 fps and 6.
+ * Phones get a little more: their screens are small and dense, and at 1.25x
+ * the upscale to a 3x display stair-stepped every edge.
+ */
+const ceiling = (lite: boolean) =>
+  Math.max(1, Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio, lite ? 1.75 : 1.5));
+
+/** Lowest pixel ratio the frame-rate monitor may drop to. */
+const FLOOR = 0.75;
+
 export default function StudioCanvas() {
   const [lite] = useState(coarse);
-  const [dpr, setDpr] = useState<number>(lite ? 1.25 : 1.75);
+  const [dpr, setDpr] = useState<number>(() => ceiling(lite));
 
   return (
     <Canvas
@@ -71,11 +99,13 @@ export default function StudioCanvas() {
       dpr={dpr}
       camera={{ position: VIEWS.hero.position, fov: VIEWS.hero.fov, near: 0.05, far: 120 }}
       gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
-      onCreated={({ gl, scene }) => {
+      onCreated={({ gl, scene, camera }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.15;
         gl.shadowMap.type = THREE.PCFShadowMap;
         scene.background = new THREE.Color('#050506');
+        // Dev-only handle for the lightmap export script (scripts/bake).
+        if (process.env.NODE_ENV !== 'production') Object.assign(window, { __studioGL: { gl, scene, camera } });
         gl.domElement.addEventListener('webglcontextlost', (e) => {
           e.preventDefault();
           console.error('[StudioRoom] WebGL context lost');
@@ -83,26 +113,30 @@ export default function StudioCanvas() {
       }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
     >
-      {/* Step resolution down (never below 1) if the frame rate can't hold. */}
+      {/* Step resolution down if the frame rate can't hold — on an integrated
+          GPU the room is fill-rate bound, and under the grain and bloom a
+          0.75x buffer reads as film, not as blur. */}
       <PerformanceMonitor
-        onDecline={() => setDpr((d) => Math.max(1, d - 0.25))}
-        onIncline={() => setDpr((d) => Math.min(lite ? 1.5 : 2, d + 0.25))}
+        onDecline={() => setDpr((d) => Math.max(FLOOR, d - 0.25))}
+        onIncline={() => setDpr((d) => Math.min(ceiling(lite), d + 0.25))}
         flipflops={3}
-        onFallback={() => setDpr(1)}
+        onFallback={() => setDpr(FLOOR)}
       />
       <PauseWhenCovered />
       <CameraRig />
       <AdaptiveDpr pixelated={false} />
       <FocusLight />
+      <AmbienceRig />
       <Suspense fallback={null}>
         <StudioScene />
+        <ApplyLightmaps />
         <Hotspots />
         <ReadySignal />
       </Suspense>
-      <EffectComposer multisampling={lite ? 0 : 4} enableNormalPass={false}>
+      {!lite && <EffectComposer multisampling={4} enableNormalPass={false}>
         <Bloom mipmapBlur intensity={0.7} luminanceThreshold={0.82} luminanceSmoothing={0.28} radius={0.65} />
         <Vignette offset={0.26} darkness={0.72} />
-      </EffectComposer>
+      </EffectComposer>}
     </Canvas>
   );
 }

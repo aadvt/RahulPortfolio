@@ -654,7 +654,7 @@ export default function MonitorScreen() {
   });
 
   const bezel = plain('#0d0d10', 0.5, 0.2);
-  const edge = glow(C.screen, 2.2);
+  const edge = glow(C.screen, 2.2, 'device');
   const b = MON.bezel;
 
   return (

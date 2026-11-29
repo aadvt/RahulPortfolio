@@ -10,6 +10,7 @@
 import * as THREE from 'three';
 import { mat, plain, glow, Panel, Slab, Cyl, Ball, LedBar } from '../kit';
 import { C } from '../spec';
+import { Live } from '../bake/Live';
 
 /* ------------------------------------------------------------------ */
 /* Shared materials                                                    */
@@ -147,7 +148,6 @@ export function Lantern({ position, scale = 1 }: { position: [number, number, nu
           transparent
           opacity={0.2}
           roughness={0.12}
-          transmission={0.6}
           side={THREE.DoubleSide}
           depthWrite={false}
         />
@@ -173,7 +173,9 @@ export function Lantern({ position, scale = 1 }: { position: [number, number, nu
       <mesh position={[0, 0.088, 0]} material={glow('#ffcf94', 0.85)}>
         <sphereGeometry args={[0.042, 12, 10]} />
       </mesh>
-      <pointLight position={[0, 0.1, 0]} color={C.lantern} intensity={0.9} distance={2.8} decay={2} />
+      <Live>
+        <pointLight position={[0, 0.1, 0]} color={C.lantern} intensity={0.9} distance={2.8} decay={2} />
+      </Live>
     </group>
   );
 }

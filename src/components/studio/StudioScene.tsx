@@ -8,6 +8,7 @@ import Shell from './parts/Shell';
 import { Wardrobe, DisplayShelf } from './parts/Joinery';
 import CityWindow from './parts/CityWindow';
 import DoorAlcove from './parts/DoorAlcove';
+import LightSwitch from './parts/LightSwitch';
 import Desk from './props/Desk';
 import Chair from './props/Chair';
 import IdBadge from './parts/IdBadge';
@@ -15,6 +16,7 @@ import Bed from './props/Bed';
 import { LaundryTower, Nightstand, NeonBolt } from './props/EastWall';
 import { GraffitiTag, Plaque, WaveSign, Poster, WallShelf } from './props/WallArt';
 import FloorProps from './props/FloorProps';
+import Avatar from './parts/Avatar';
 import Lighting from './Lighting';
 import { DESK } from './spec';
 
@@ -29,6 +31,7 @@ export default function StudioScene() {
       <DisplayShelf />
       <CityWindow />
       <DoorAlcove />
+      <LightSwitch />
       <LaundryTower />
 
       {/* wall dressing */}
@@ -48,6 +51,9 @@ export default function StudioScene() {
 
       {/* loose props */}
       <FloorProps />
+
+      {/* the man himself */}
+      <Avatar />
     </>
   );
 }

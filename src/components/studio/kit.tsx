@@ -6,7 +6,7 @@
  */
 
 import * as THREE from 'three';
-import { useMemo, type ReactNode } from 'react';
+import { useEffect, useMemo, type ReactNode } from 'react';
 import { RoundedBox } from '@react-three/drei';
 import {
   plasterSurface,
@@ -19,6 +19,7 @@ import {
   denimSurface,
   tiled,
 } from './textures';
+import { C } from './spec';
 
 const SURFACES = {
   plaster: plasterSurface,
@@ -89,19 +90,37 @@ export function plain(
   return m;
 }
 
+/**
+ * What an emitter belongs to, for the light switch: 'room' fixtures go dark
+ * with the main lights, 'neon' stays on (and gets brighter), 'device' — screens,
+ * keyboard, power LEDs — is never touched.
+ */
+export type EmitterRole = 'room' | 'neon' | 'device';
+
+const NEON = new Set<string>([C.neon, C.neonLight, C.neonBlue]);
+
+/** Every emitter material, by role, with a way to set its level (1 = as built). */
+export const EMITTERS: Record<EmitterRole, ((level: number) => void)[]> = { room: [], neon: [], device: [] };
+
 const glowCache = new Map<string, THREE.MeshBasicMaterial>();
 
 /**
  * Light-source material. Colour components are pushed above 1.0 with tone
  * mapping off, so the bloom pass picks the emitter up as a real highlight.
  */
-export function glow(color: string, intensity = 2.4): THREE.MeshBasicMaterial {
-  const key = `${color}|${intensity}`;
+export function glow(
+  color: string,
+  intensity = 2.4,
+  role: EmitterRole = NEON.has(color) ? 'neon' : 'room'
+): THREE.MeshBasicMaterial {
+  const key = `${color}|${intensity}|${role}`;
   const hit = glowCache.get(key);
   if (hit) return hit;
   const c = new THREE.Color(color);
   c.multiplyScalar(intensity);
   const m = new THREE.MeshBasicMaterial({ color: c, toneMapped: false, fog: false });
+  const base = c.clone();
+  EMITTERS[role].push((level) => m.color.copy(base).multiplyScalar(level));
   glowCache.set(key, m);
   return m;
 }
@@ -294,12 +313,15 @@ export function Halo({
   rotation,
   color,
   opacity = 0.5,
+  role = NEON.has(color) ? 'neon' : 'device',
 }: {
   size: [number, number];
   position: Vec3;
   rotation?: Vec3;
   color: string;
   opacity?: number;
+  /** Default: neon colours are 'neon', everything else a device glow. */
+  role?: EmitterRole;
 }) {
   const material = useMemo(() => {
     const c = document.createElement('canvas');
@@ -323,6 +345,13 @@ export function Halo({
       fog: false,
     });
   }, [color, opacity]);
+  useEffect(() => {
+    const set = (level: number) => (material.opacity = opacity * level);
+    EMITTERS[role].push(set);
+    return () => {
+      EMITTERS[role] = EMITTERS[role].filter((f) => f !== set);
+    };
+  }, [material, opacity, role]);
   return (
     <mesh position={position} rotation={rotation} material={material} renderOrder={2}>
       <planeGeometry args={size} />

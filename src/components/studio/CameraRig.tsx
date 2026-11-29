@@ -15,6 +15,10 @@
  * Also here: the intro flight in from outside the diorama, a slow idle sway on
  * the overview so the hero never looks like a still, portrait-aware framing,
  * and a projection offset that keeps the subject clear of the content panel.
+ *
+ * Scrolling (tour.ts) scrubs the same flight path: the camera sits at a point
+ * between two stops given by one progress value, and the view follows the
+ * nearer stop so the titles and the panel change as it crosses the midpoint.
  */
 
 import * as THREE from 'three';
@@ -23,7 +27,8 @@ import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
 import { VIEWS, useStudioView, type View } from './views';
-import { useStudioUI, stopForView } from './stops';
+import { STOPS, useStudioUI, stopForView } from './stops';
+import { TOUR, LAST, stopIndex, bindTourInput } from './tour';
 import { panelInset } from './hud/layout';
 
 type Controls = React.ComponentRef<typeof OrbitControls>;
@@ -48,6 +53,29 @@ export function fovFor(v: View, aspect: number): number {
 /** Seconds for a move of `d` metres. */
 const durationFor = (d: number) => THREE.MathUtils.clamp(0.8 + d * 0.17, 0.85, 2.3);
 
+/** Boom height for a move between two views, as in a click-flight. */
+function liftFor(a: View, b: View) {
+  const d =
+    new THREE.Vector3(...a.position).distanceTo(new THREE.Vector3(...b.position)) +
+    new THREE.Vector3(...a.target).distanceTo(new THREE.Vector3(...b.target)) * 0.5;
+  return THREE.MathUtils.clamp((d - 1.2) * 0.12, 0, 0.55);
+}
+
+/** Camera pose at progress `p` along the walk. Writes into `out`. */
+function poseAt(p: number, aspect: number, out: { pos: THREE.Vector3; target: THREE.Vector3; fov: number }) {
+  const i = Math.min(LAST - 1, Math.max(0, Math.floor(p)));
+  const a = VIEWS[STOPS[i].view];
+  const b = VIEWS[STOPS[i + 1].view];
+  const f = THREE.MathUtils.clamp(p - i, 0, 1);
+  // A little dwell at each stop when scrolling straight past it.
+  const k = f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * 0.6;
+  out.pos.set(...a.position).lerp(new THREE.Vector3(...b.position), k);
+  out.pos.y += Math.sin(Math.PI * k) * liftFor(a, b);
+  out.target.set(...a.target).lerp(new THREE.Vector3(...b.target), k);
+  out.fov = fovFor(a, aspect) + (fovFor(b, aspect) - fovFor(a, aspect)) * k;
+  return out;
+}
+
 const IDLE_AFTER = 4.5; // seconds without input before the overview starts to sway
 const SWAY_AMP = 0.085; // radians of azimuth either side
 const SWAY_RATE = 0.16; // rad/s of the sway phase
@@ -65,6 +93,11 @@ export default function CameraRig() {
   const lastInput = useRef(0);
   const sway = useRef<{ base: THREE.Vector3; phase: number; amp: number } | null>(null);
   const shift = useRef({ x: 0, y: 0 });
+  /** The view the scroll just set, so the change effect doesn't also fly there. */
+  const tourSet = useRef<string | null>(null);
+  /** Where the camera was off the path (orbiting, swaying) when a scrub began; faded out as it goes. */
+  const scrubbing = useRef<{ from: number; pos: THREE.Vector3; target: THREE.Vector3; fov: number } | null>(null);
+  const pose = useRef({ pos: new THREE.Vector3(), target: new THREE.Vector3(), fov: 50 });
 
   /* ---------------------------------------------------------------- */
   /* flights                                                          */
@@ -85,6 +118,8 @@ export default function CameraRig() {
     }
     tween.current?.kill();
     sway.current = null;
+    TOUR.moving = false;
+    scrubbing.current = null;
 
     const p0 = cam.position.clone();
     const t0 = c.target.clone();
@@ -108,13 +143,21 @@ export default function CameraRig() {
       c.update();
     };
 
+    const arrive = () => {
+      TOUR.flying = false;
+      const i = stopIndex();
+      if (i >= 0) TOUR.p = TOUR.target = i;
+      opts.onDone?.();
+    };
+
     if (duration === 0) {
       apply(1);
-      opts.onDone?.();
+      arrive();
       return;
     }
 
     flying.current = true;
+    TOUR.flying = true;
     c.enabled = false;
     const state = { k: 0 };
     tween.current = gsap.to(state, {
@@ -126,7 +169,7 @@ export default function CameraRig() {
         flying.current = false;
         c.enabled = true;
         lastInput.current = performance.now() / 1000;
-        opts.onDone?.();
+        arrive();
       },
     });
   };
@@ -163,9 +206,13 @@ export default function CameraRig() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ready]);
 
-  // Every later view change.
+  // Every later view change — except the ones the scroll makes as it goes.
   useEffect(() => {
     if (!introDone.current) return;
+    if (tourSet.current === view) {
+      tourSet.current = null;
+      return;
+    }
     fly(VIEWS[view]);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
@@ -190,7 +237,9 @@ export default function CameraRig() {
     el.addEventListener('pointerdown', poke);
     el.addEventListener('wheel', poke, { passive: true });
     window.addEventListener('keydown', poke);
+    const unbind = bindTourInput();
     return () => {
+      unbind();
       el.removeEventListener('pointerdown', poke);
       el.removeEventListener('wheel', poke);
       window.removeEventListener('keydown', poke);
@@ -211,8 +260,45 @@ export default function CameraRig() {
     const currentView = useStudioView.getState().view;
     const ui = useStudioUI.getState();
 
+    // Scroll: scrub along the walk.
+    if (TOUR.moving && ui.landed && !flying.current) {
+      const aspect = size.width / size.height;
+      if (!scrubbing.current) {
+        sway.current = null;
+        const base = poseAt(TOUR.p, aspect, pose.current);
+        scrubbing.current = {
+          from: TOUR.p,
+          pos: cam.position.clone().sub(base.pos),
+          target: c.target.clone().sub(base.target),
+          fov: cam.fov - base.fov,
+        };
+      }
+      TOUR.p += (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
+      if (Math.abs(TOUR.target - TOUR.p) < 0.002 && Number.isInteger(TOUR.target)) {
+        TOUR.p = TOUR.target;
+        TOUR.moving = false;
+      }
+      const s = scrubbing.current;
+      const off = Math.max(0, 1 - Math.abs(TOUR.p - s.from) * 2);
+      const at = poseAt(TOUR.p, aspect, pose.current);
+      cam.position.copy(at.pos).addScaledVector(s.pos, off);
+      c.target.copy(at.target).addScaledVector(s.target, off);
+      cam.fov = at.fov + s.fov * off;
+      cam.updateProjectionMatrix();
+      c.update();
+      if (!TOUR.moving) scrubbing.current = null;
+      lastInput.current = now;
+
+      const near = STOPS[Math.round(TOUR.p)].view;
+      if (near !== currentView) {
+        tourSet.current = near;
+        useStudioView.getState().setView(near);
+      }
+    }
+
     // Idle sway on the overview only — anywhere else the user is reading.
     const canSway =
+      !TOUR.moving &&
       ui.landed &&
       !flying.current &&
       currentView === 'hero' &&
@@ -283,6 +369,9 @@ export default function CameraRig() {
       minDistance={0.3}
       maxDistance={7}
       maxPolarAngle={Math.PI * 0.497}
+      // The wheel and a one-finger swipe walk the room (tour.ts); two fingers orbit.
+      enableZoom={false}
+      touches={{ ONE: null as unknown as THREE.TOUCH, TWO: THREE.TOUCH.DOLLY_ROTATE }}
       target={VIEWS.hero.target}
       onStart={() => {
         lastInput.current = performance.now() / 1000;

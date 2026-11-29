@@ -4,11 +4,14 @@
  */
 
 import * as THREE from 'three';
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
 import { RUG, DUFFEL, SKATE, SNEAKERS, HALF_W } from '../spec';
 import { mat, plain, Panel, Slab, Cyl, useDrapeGeometry } from '../kit';
 import { M } from './common';
 import { deckTexture, rugSurface, tiled } from '../textures';
+import { toy } from '../interact';
+import { sfx } from '../sound';
 
 /* ------------------------------------------------------------------ */
 /* Rug                                                                 */
@@ -75,7 +78,7 @@ export function Duffel() {
   return (
     <group position={[DUFFEL.x, 0, DUFFEL.z]} rotation={[0, DUFFEL.rot, 0]}>
       {/* body */}
-      <mesh position={[0, 0.155, 0]} scale={[1, 0.78, 0.92]} material={canvas} castShadow receiveShadow>
+      <mesh position={[0, 0.155, 0]} rotation={[0, 0, Math.PI / 2]} scale={[0.95, 0.84, 0.92]} material={canvas} castShadow receiveShadow>
         <capsuleGeometry args={[0.16, 0.36, 6, 20]} />
       </mesh>
       {/* end caps read as the stiffened panels of a real holdall */}
@@ -121,10 +124,39 @@ export function Duffel() {
 /* Skateboard                                                          */
 /* ------------------------------------------------------------------ */
 
-/** Deck leaning tail-down on the west wall, graphic side out. */
+const FLIP_TIME = 0.85;
+
+/**
+ * Deck leaning tail-down on the west wall, graphic side out. Click it and it
+ * pops off the wall, kickflips about its long axis and lands back in place.
+ */
 export function Skateboard() {
   const len = 0.79;
   const w = 0.205;
+  const deck = useRef<THREE.Group>(null);
+  const flip = useRef(-1);
+  const handlers = toy(() => {
+    if (flip.current >= 0) return;
+    flip.current = 0;
+    sfx.pop();
+  });
+
+  useFrame((_, dt) => {
+    const g = deck.current;
+    if (!g || flip.current < 0) return;
+    const p = (flip.current = Math.min(1, flip.current + dt / FLIP_TIME));
+    const arc = Math.sin(Math.PI * p);
+    const spin = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+    // Local +z points into the room; local y runs along the deck.
+    g.position.set(0, len / 2 + 0.01 + 0.2 * arc, 0.32 * arc);
+    g.rotation.y = Math.PI * 2 * spin;
+    if (p >= 1) {
+      flip.current = -1;
+      g.position.set(0, len / 2 + 0.01, 0);
+      g.rotation.y = 0;
+      sfx.land();
+    }
+  });
   const graphic = useMemo(() => {
     const t = deckTexture();
     return new THREE.MeshStandardMaterial({ map: t, roughness: 0.55, metalness: 0.05 });
@@ -135,7 +167,7 @@ export function Skateboard() {
 
   return (
     <group position={[-HALF_W + 0.145, 0, SKATE.z]} rotation={[0, Math.PI / 2, -SKATE.lean]}>
-      <group position={[0, len / 2 + 0.01, 0]}>
+      <group ref={deck} name="toy:skateboard" position={[0, len / 2 + 0.01, 0]} {...handlers}>
         {/* deck: griptape side to the wall, graphic facing the room */}
         <Panel size={[w, len, 0.014]} material={ply} radius={0.05} smoothness={4} castShadow />
         <mesh position={[0, 0, -0.009]} rotation={[0, Math.PI, 0]} material={graphic}>
@@ -187,7 +219,7 @@ export function Skateboard() {
 function Sneaker({ position, rotation }: { position: [number, number, number]; rotation: number }) {
   const white = plain('#e9e5dd', 0.52);
   const black = plain('#1a1a1d', 0.6);
-  const red = plain('#8e2b26', 0.6);
+  const red = mat('denim', { repeat: [1, 2], tint: '#a64d41', normalScale: 0.65 });
   const lace = plain('#d8d3c9', 0.9);
 
   return (
@@ -196,22 +228,24 @@ function Sneaker({ position, rotation }: { position: [number, number, number]; r
       <Panel size={[0.105, 0.026, 0.28]} position={[0, 0.013, 0]} material={M.rubber} radius={0.013} smoothness={3} />
       <Panel size={[0.108, 0.042, 0.278]} position={[0, 0.045, 0]} material={white} radius={0.016} smoothness={3} />
       {/* toe box */}
-      <Panel size={[0.098, 0.062, 0.12]} position={[0, 0.088, 0.075]} material={black} radius={0.028} smoothness={4} />
+      <mesh position={[0, 0.068, 0.06]} scale={[0.053, 0.046, 0.082]} material={black} castShadow receiveShadow>
+        <sphereGeometry args={[1, 24, 12]} />
+      </mesh>
       {/* quarter panel */}
       <Panel size={[0.094, 0.075, 0.13]} position={[0, 0.098, -0.035]} material={red} radius={0.026} smoothness={4} />
       {/* heel counter */}
       <Panel size={[0.09, 0.09, 0.07]} position={[0, 0.115, -0.098]} material={black} radius={0.026} smoothness={4} />
       {/* collar, standing above the heel */}
       <Panel size={[0.084, 0.075, 0.085]} position={[0, 0.165, -0.075]} material={black} radius={0.03} smoothness={4} />
-      <mesh position={[0, 0.198, -0.06]} rotation={[0.35, 0, 0]} material={white}>
-        <torusGeometry args={[0.036, 0.009, 8, 16]} />
+      <mesh position={[0, 0.199, -0.075]} rotation={[-Math.PI / 2 + 0.08, 0, 0]} scale={[0.88, 1.1, 1]} material={red}>
+        <torusGeometry args={[0.036, 0.007, 8, 20]} />
       </mesh>
       {/* tongue + laces */}
       <Panel size={[0.062, 0.05, 0.09]} position={[0, 0.145, 0.015]} rotation={[0.28, 0, 0]} material={white} radius={0.018} smoothness={3} />
       {[0, 1, 2, 3].map((i) => (
-        <mesh key={i} position={[0, 0.132 + i * 0.019, 0.045 - i * 0.02]} rotation={[0.24, 0, 0]} material={lace} castShadow={false}>
-          <boxGeometry args={[0.07, 0.006, 0.008]} />
-        </mesh>
+        <group key={i} position={[0, 0.161 + i * 0.004, 0.044 - i * 0.019]} rotation={[0.28, 0, 0]}>
+          {[-1, 1].map(s => <Cyl key={s} r={0.0025} h={0.064} rotation={[0, s * 0.27, Math.PI / 2]} material={lace} segments={6} />)}
+        </group>
       ))}
       {/* swoosh */}
       {[-1, 1].map((s) => (

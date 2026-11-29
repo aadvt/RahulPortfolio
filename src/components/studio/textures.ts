@@ -8,6 +8,7 @@
 
 import * as THREE from 'three';
 import { fbm, ridged, clamp01, lerp, smoothstep, mulberry32, type Noise2D } from './noise';
+import type { Phase } from './ambience';
 
 export type Surface = {
   id: string;
@@ -391,13 +392,87 @@ export function fabricSurface(): Surface {
 /* City backdrop                                                       */
 /* ------------------------------------------------------------------ */
 
-let _city: THREE.CanvasTexture | null = null;
+/** Colours of the city outside the window for each part of the visitor's day. */
+type CityPalette = {
+  sky: string[];
+  ground: string;
+  /** Cloud RGB at the top of the sky and at the horizon, and their opacity. */
+  cloudTop: [number, number, number];
+  cloudLow: [number, number, number];
+  cloudAlpha: number;
+  /** Horizon glow as an "r,g,b" triple and its strength. */
+  horizonRGB: string;
+  horizonAlpha: number;
+  /** Building tint and haze per layer, back to front, and the haze colour. */
+  tints: [string, string, string];
+  haze: [number, number, number];
+  hazeRGB: string;
+  /** Share of windows lit per layer. */
+  lit: [number, number, number];
+  /** Unlit glass catches the sky by day; 0 hides it. */
+  glassAlpha: number;
+  street: number;
+};
+
+const CITY: Record<Phase, CityPalette> = {
+  dusk: {
+    sky: ['#241a3d', '#3d2b57', '#6b4470', '#a55a6a', '#d97a52'],
+    ground: '#1b1630',
+    cloudTop: [150, 122, 178],
+    cloudLow: [232, 150, 150],
+    cloudAlpha: 210,
+    horizonRGB: '255,150,90',
+    horizonAlpha: 0.42,
+    tints: ['#3d3866', '#2e2952', '#221d40'],
+    haze: [0.55, 0.3, 0.12],
+    hazeRGB: '140,120,160',
+    lit: [0.13, 0.19, 0.27],
+    glassAlpha: 0,
+    street: 0.3,
+  },
+  night: {
+    sky: ['#05060f', '#0a0c1e', '#11142c', '#1b1d3c', '#2c2648'],
+    ground: '#0b0a16',
+    cloudTop: [40, 42, 70],
+    cloudLow: [90, 70, 100],
+    cloudAlpha: 120,
+    horizonRGB: '255,130,80',
+    horizonAlpha: 0.2,
+    tints: ['#1a1a33', '#14142a', '#0e0e20'],
+    haze: [0.4, 0.22, 0.08],
+    hazeRGB: '70,70,120',
+    lit: [0.24, 0.32, 0.4],
+    glassAlpha: 0,
+    street: 0.42,
+  },
+  day: {
+    sky: ['#4f86c6', '#6d9bd2', '#97b8dc', '#c2d4e6', '#e4e7ea'],
+    ground: '#6c7380',
+    cloudTop: [236, 240, 248],
+    cloudLow: [250, 246, 240],
+    cloudAlpha: 200,
+    horizonRGB: '255,244,225',
+    horizonAlpha: 0.18,
+    tints: ['#a7b1c1', '#8893a4', '#687183'],
+    haze: [0.6, 0.38, 0.14],
+    hazeRGB: '205,218,236',
+    lit: [0.01, 0.015, 0.02],
+    glassAlpha: 0.35,
+    street: 0,
+  },
+};
+
+const _city = new Map<Phase, THREE.CanvasTexture>();
 /**
- * Dusk skyline seen through the window: magenta/orange gradient sky, layered
- * building silhouettes receding into haze, and thousands of window lights.
+ * The skyline seen through the window: gradient sky, layered building
+ * silhouettes receding into haze, and window lights. One seed for every phase,
+ * so the same towers stand outside at noon and at midnight; only the light
+ * changes.
  */
-export function cityTexture(): THREE.CanvasTexture {
-  if (_city) return _city;
+export function cityTexture(phase: Phase = 'dusk'): THREE.CanvasTexture {
+  const hit = _city.get(phase);
+  if (hit) return hit;
+  const P = CITY[phase];
   const W = 1024;
   const H = 1280;
   const c = document.createElement('canvas');
@@ -409,14 +484,11 @@ export function cityTexture(): THREE.CanvasTexture {
   // --- sky -----------------------------------------------------------
   const horizon = H * 0.46;
   const sky = ctx.createLinearGradient(0, 0, 0, horizon);
-  sky.addColorStop(0, '#241a3d');
-  sky.addColorStop(0.34, '#3d2b57');
-  sky.addColorStop(0.62, '#6b4470');
-  sky.addColorStop(0.83, '#a55a6a');
-  sky.addColorStop(1, '#d97a52');
+  const stops = [0, 0.34, 0.62, 0.83, 1];
+  P.sky.forEach((col, i) => sky.addColorStop(stops[i], col));
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, W, horizon);
-  ctx.fillStyle = '#1b1630';
+  ctx.fillStyle = P.ground;
   ctx.fillRect(0, horizon, W, H - horizon);
 
   // --- cloud bands ---------------------------------------------------
@@ -429,10 +501,10 @@ export function cityTexture(): THREE.CanvasTexture {
       const density = smoothstep(0.55, 0.85, n) * smoothstep(0.05, 0.4, v) * (1 - smoothstep(0.75, 1, v));
       const i = (y * W + x) * 4;
       const warm = smoothstep(0.3, 1, v);
-      cloud.data[i] = lerp(150, 232, warm);
-      cloud.data[i + 1] = lerp(122, 150, warm);
-      cloud.data[i + 2] = lerp(178, 150, warm);
-      cloud.data[i + 3] = density * 210;
+      cloud.data[i] = lerp(P.cloudTop[0], P.cloudLow[0], warm);
+      cloud.data[i + 1] = lerp(P.cloudTop[1], P.cloudLow[1], warm);
+      cloud.data[i + 2] = lerp(P.cloudTop[2], P.cloudLow[2], warm);
+      cloud.data[i + 3] = density * P.cloudAlpha;
     }
   }
   const cloudCanvas = document.createElement('canvas');
@@ -441,79 +513,89 @@ export function cityTexture(): THREE.CanvasTexture {
   cloudCanvas.getContext('2d')!.putImageData(cloud, 0, 0);
   ctx.drawImage(cloudCanvas, 0, 0);
 
-  // Warm glow sitting on the horizon.
+  // Glow sitting on the horizon.
   const glow = ctx.createRadialGradient(W * 0.36, horizon, 10, W * 0.36, horizon, W * 0.7);
-  glow.addColorStop(0, 'rgba(255,150,90,0.42)');
-  glow.addColorStop(1, 'rgba(255,150,90,0)');
+  glow.addColorStop(0, `rgba(${P.horizonRGB},${P.horizonAlpha})`);
+  glow.addColorStop(1, `rgba(${P.horizonRGB},0)`);
   ctx.fillStyle = glow;
   ctx.fillRect(0, 0, W, H);
 
   // --- skyline layers ------------------------------------------------
-  type Layer = { top: number; tint: string; haze: number; minW: number; maxW: number; lit: number; step: number };
+  type Layer = { top: number; minW: number; maxW: number; step: number };
   // Drawn big on purpose. Seen through a 0.9 m window from two metres away,
   // a "realistic" 40-px tower resolves to a couple of screen pixels and the
   // whole skyline turns into a dot grid.
   const layers: Layer[] = [
-    { top: horizon - 30, tint: '#3d3866', haze: 0.55, minW: 34, maxW: 78, lit: 0.13, step: 66 },
-    { top: horizon - 8, tint: '#2e2952', haze: 0.3, minW: 46, maxW: 106, lit: 0.19, step: 82 },
-    { top: horizon + 18, tint: '#221d40', haze: 0.12, minW: 62, maxW: 148, lit: 0.27, step: 98 },
+    { top: horizon - 30, minW: 34, maxW: 78, step: 66 },
+    { top: horizon - 8, minW: 46, maxW: 106, step: 82 },
+    { top: horizon + 18, minW: 62, maxW: 148, step: 98 },
   ];
 
-  for (const L of layers) {
+  layers.forEach((L, li) => {
+    const tint = P.tints[li];
     let x = -40;
     while (x < W + 40) {
       const w = L.minW + rnd() * (L.maxW - L.minW);
       const tall = rnd() > 0.82;
       const h = (tall ? 1.25 : 0.5) * (L.step * 0.55 + rnd() * L.step * 1.35);
       const top = Math.max(20, L.top - h);
-      ctx.fillStyle = L.tint;
+      ctx.fillStyle = tint;
       ctx.fillRect(x, top, w, H - top);
 
       // haze wash so distant blocks sit back
-      ctx.fillStyle = `rgba(140,120,160,${L.haze * 0.35})`;
+      ctx.fillStyle = `rgba(${P.hazeRGB},${P.haze[li] * 0.35})`;
       ctx.fillRect(x, top, w, H - top);
 
       // rooftop detail: mast / box / setback
       if (tall) {
-        ctx.fillStyle = L.tint;
+        ctx.fillStyle = tint;
         ctx.fillRect(x + w * 0.45, top - 34 - rnd() * 36, 4, 38);
         ctx.fillStyle = 'rgba(255,60,60,0.9)';
         ctx.fillRect(x + w * 0.45 - 2, top - 37, 8, 6);
       } else if (rnd() > 0.5) {
-        ctx.fillStyle = L.tint;
+        ctx.fillStyle = tint;
         ctx.fillRect(x + w * 0.2, top - 20, w * 0.4, 24);
       }
 
-      // window grid
+      // window grid. Every window draws its random numbers whether or not it
+      // is lit, so the layout is the same in every phase.
       const pitch = 13;
       const cols = Math.max(2, Math.floor(w / pitch));
       const rows = Math.floor((H - top) / (pitch * 1.15));
       for (let cx = 0; cx < cols; cx++) {
         for (let cy = 0; cy < rows; cy++) {
-          if (rnd() > L.lit) continue;
+          const on = rnd();
+          const warm = rnd();
+          const ww = 4.5 + rnd() * 3;
           const wx = x + 5 + cx * ((w - 8) / cols);
           const wy = top + 8 + cy * pitch * 1.15;
           if (wy > H - 8) continue;
-          const warm = rnd();
-          ctx.fillStyle =
-            warm > 0.78 ? 'rgba(190,215,255,0.9)' : warm > 0.3 ? 'rgba(255,196,120,0.95)' : 'rgba(255,150,70,0.85)';
-          ctx.fillRect(wx, wy, 4.5 + rnd() * 3, 5.5);
+          if (on <= P.lit[li]) {
+            ctx.fillStyle =
+              warm > 0.78 ? 'rgba(190,215,255,0.9)' : warm > 0.3 ? 'rgba(255,196,120,0.95)' : 'rgba(255,150,70,0.85)';
+          } else if (P.glassAlpha > 0) {
+            ctx.fillStyle = `rgba(214,228,244,${P.glassAlpha * (0.5 + warm * 0.5)})`;
+          } else continue;
+          ctx.fillRect(wx, wy, ww, 5.5);
         }
       }
       x += w + 4 + rnd() * 12;
     }
-  }
+  });
 
   // Street-level light haze rising off the city.
-  const street = ctx.createLinearGradient(0, H, 0, H * 0.62);
-  street.addColorStop(0, 'rgba(255,170,90,0.3)');
-  street.addColorStop(1, 'rgba(255,170,90,0)');
-  ctx.fillStyle = street;
-  ctx.fillRect(0, H * 0.62, W, H * 0.38);
+  if (P.street > 0) {
+    const street = ctx.createLinearGradient(0, H, 0, H * 0.62);
+    street.addColorStop(0, `rgba(255,170,90,${P.street})`);
+    street.addColorStop(1, 'rgba(255,170,90,0)');
+    ctx.fillStyle = street;
+    ctx.fillRect(0, H * 0.62, W, H * 0.38);
+  }
 
-  _city = finish(new THREE.CanvasTexture(c), true);
-  _city.wrapS = _city.wrapT = THREE.ClampToEdgeWrapping;
-  return _city;
+  const tex = finish(new THREE.CanvasTexture(c), true);
+  tex.wrapS = tex.wrapT = THREE.ClampToEdgeWrapping;
+  _city.set(phase, tex);
+  return tex;
 }
 
 /* ------------------------------------------------------------------ */

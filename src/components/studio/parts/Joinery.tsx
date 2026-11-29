@@ -12,6 +12,7 @@ import { WARDROBE as WD, SHELF as SH, HALF_D, C } from '../spec';
 import { mat, plain, Panel, Slab, Cyl, Ball } from '../kit';
 import { M, ShelfLED, StorageBox, ShoeBox, Plant, Vine } from '../props/common';
 import Garments from '../props/Garments';
+import Hop from '../props/Hop';
 
 const walnut = (u: number, v: number) => mat('walnut', { repeat: [u, v], normalScale: 0.75 });
 const walnutDeep = (u: number, v: number) => mat('walnut', { repeat: [u, v], tint: '#8e7f75', normalScale: 0.75 });
@@ -190,7 +191,7 @@ function ShelfDressing({ width, depth }: { width: number; depth: number }) {
       </group>
 
       {/* --- s2..s3: basketball + a small plant ------------------------ */}
-      <group position={[-width * 0.16, s2 + 0.125, zc]}>
+      <Hop position={[-width * 0.16, s2 + 0.125, zc]}>
         <Ball r={0.121} material={plain('#a4551f', 0.86)} segments={22} />
         {/* seams */}
         {[0, 1].map((i) => (
@@ -201,7 +202,7 @@ function ShelfDressing({ width, depth }: { width: number; depth: number }) {
         <mesh rotation={[Math.PI / 2, 0, 0]} material={plain('#241109', 0.9)}>
           <torusGeometry args={[0.121, 0.0035, 6, 30]} />
         </mesh>
-      </group>
+      </Hop>
       <Plant position={[width * 0.28, s2 + 0.004, zc + 0.02]} scale={0.8} seed={1.2} />
 
       {/* --- s3..s4: award, framed photo, curio ------------------------ */}

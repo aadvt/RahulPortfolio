@@ -3,8 +3,9 @@
  *
  * Plaster reveal + stone sill, a dark steel frame set 160 mm back, two glazed
  * panes with a centre mullion, venetian blinds dropped across the top fifth,
- * and a procedurally painted dusk skyline sitting in a light-sealed exterior
- * well so no geometry edge is ever visible past the glass.
+ * and a procedurally painted skyline (night, dusk or day, by the visitor's
+ * clock) sitting in a light-sealed exterior well so no geometry edge is ever
+ * visible past the glass.
  */
 
 import * as THREE from 'three';
@@ -12,6 +13,7 @@ import { useMemo } from 'react';
 import { WINDOW as W, HALF_D, C } from '../spec';
 import { mat, plain, Panel, Slab } from '../kit';
 import { cityTexture } from '../textures';
+import { useAmbience } from '../ambience';
 
 const SLATS = 17;
 
@@ -21,7 +23,9 @@ export default function CityWindow() {
   const reveal = mat('plaster', { repeat: [W.width / 2, 1], normalScale: 0.4, tint: '#a8a39e' });
   const sill = mat('travertine', { repeat: [1.2, 0.3], normalScale: 0.6, tint: '#8d8880' });
 
-  const city = useMemo(() => cityTexture(), []);
+  // The skyline follows the visitor's clock; each phase is painted once, on first need.
+  const phase = useAmbience((st) => st.phase);
+  const city = useMemo(() => cityTexture(phase), [phase]);
   const sealed = useMemo(() => new THREE.MeshBasicMaterial({ color: '#05060a', side: THREE.DoubleSide }), []);
   const glass = useMemo(
     () =>

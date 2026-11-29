@@ -14,6 +14,7 @@ import { ALCOVE as A, VANITY as V, HALF_W, COVE, C } from '../spec';
 import { mat, plain, glow, Panel, Slab, Cyl, Halo, useBullnoseGeometry } from '../kit';
 import { M, Plant, Bottle } from '../props/common';
 import { fbm } from '../noise';
+import { Live } from '../bake/Live';
 
 const BACK = -HALF_W - A.depth; // x of the pocket's back face
 const LEN = A.z1 - A.z0;
@@ -118,8 +119,10 @@ function Vanity() {
             <boxGeometry args={b.s} />
           </mesh>
         ))}
-        <Halo size={[V.mirror.width + 0.4, V.mirror.height + 0.4]} position={[0.06, 0, 0]} rotation={[0, Math.PI / 2, 0]} color="#ffcfa0" opacity={0.16} />
-        <pointLight position={[0.3, 0, 0]} color="#ffd0a0" intensity={0.9} distance={2.2} decay={2} />
+        <Halo size={[V.mirror.width + 0.4, V.mirror.height + 0.4]} position={[0.06, 0, 0]} rotation={[0, Math.PI / 2, 0]} role="room" color="#ffcfa0" opacity={0.16} />
+        <Live>
+          <pointLight position={[0.3, 0, 0]} color="#ffd0a0" intensity={0.9} distance={2.2} decay={2} />
+        </Live>
       </group>
 
       {/* ---------- gooseneck wall lamp above the mirror ---------- */}
@@ -191,14 +194,16 @@ export default function DoorAlcove() {
         castShadow
       />
 
-      {/* exterior cladding of the pocket, seen from above in the hero framing */}
+      {/* exterior cladding of the pocket, seen from above in the hero framing.
+          Stops 2 cm behind the room's wall face: ending flush with it made
+          the two coplanar and they z-fought beside the opening. */}
       <Slab
-        size={[A.depth + 0.24, 0.4, LEN + 0.48]}
-        position={[BACK + A.depth / 2 - 0.12, A.height + 0.2, CZ]}
+        size={[A.depth + 0.22, 0.4, LEN + 0.48]}
+        position={[BACK + A.depth / 2 - 0.13, A.height + 0.2, CZ]}
         material={surroundMat}
       />
-      <Slab size={[A.depth + 0.24, A.height, 0.24]} position={[BACK + A.depth / 2 - 0.12, A.height / 2, A.z0 - 0.12]} material={surroundMat} />
-      <Slab size={[A.depth + 0.24, A.height, 0.24]} position={[BACK + A.depth / 2 - 0.12, A.height / 2, A.z1 + 0.12]} material={surroundMat} />
+      <Slab size={[A.depth + 0.22, A.height, 0.24]} position={[BACK + A.depth / 2 - 0.13, A.height / 2, A.z0 - 0.12]} material={surroundMat} />
+      <Slab size={[A.depth + 0.22, A.height, 0.24]} position={[BACK + A.depth / 2 - 0.13, A.height / 2, A.z1 + 0.12]} material={surroundMat} />
 
       {/* ============ opening lining + surround ============ */}
       <Panel size={[A.lining, A.height, 0.06]} position={[-HALF_W - A.lining / 2, A.height / 2, A.z0 + 0.03]} material={stoneWarm} radius={0.006} />

@@ -225,6 +225,12 @@
   min-width: 13ch;
 }
 
+.clock {
+  min-width: 0;
+  opacity: 0.72;
+  text-transform: uppercase;
+}
+
 .btn {
   display: inline-flex;
   align-items: center;
@@ -241,6 +247,17 @@
 
 .btn:hover {
   border-color: var(--ink);
+}
+
+.btn {
+  white-space: nowrap;
+}
+
+/* Room-control glyphs only show where the words don't fit. */
+.btnGlyph {
+  display: none;
+  font: 400 13px/1 var(--mono);
+  letter-spacing: 0;
 }
 
 .btnHot {
@@ -418,7 +435,7 @@
   transition: background 0.25s ease;
 }
 
-.navList li:first-child .navItem {
+.navList li:first-of-type .navItem {
   border-left: 0;
 }
 
@@ -442,6 +459,21 @@
 
 .navOn::after {
   transform: scaleX(1);
+  opacity: 0; /* the walk track (below) draws the line now */
+}
+
+/* Follows the camera along the walk; width set per frame as scaleX(px). */
+.navTrack {
+  position: absolute;
+  left: 0;
+  top: -1px;
+  z-index: 1;
+  width: 1px;
+  height: 2px;
+  background: var(--red);
+  transform: scaleX(0);
+  transform-origin: left;
+  pointer-events: none;
 }
 
 .navOn {
@@ -1618,6 +1650,19 @@
     gap: 10px;
   }
 
+  /* The room controls shrink to glyphs; the clock, timecode and key hints go. */
+  .clock,
+  .tc,
+  .rec,
+  .topRight .kbd,
+  .topRight .btnWord {
+    display: none;
+  }
+
+  .topRight .btnGlyph {
+    display: inline;
+  }
+
   .title {
     top: calc(var(--gutter) + 50px);
     bottom: auto;
@@ -1787,4 +1832,25 @@
     transition-duration: 0.01s;
     transition-delay: 0s;
   }
+}
+.overviewActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.overviewActions button {
+  pointer-events: auto;
+  min-height: 44px;
+  padding: 0 16px;
+  font: inherit;
+  font-weight: 600;
+  background: #201e1c;
+  color: #f4f1ec;
+  border: 1px solid currentColor;
+  cursor: pointer;
+}
+.overviewActions button:first-child {
+  color: #201e1c;
+  background: #f4f1ec;
 }
