@@ -69,7 +69,7 @@ export const VIEWS: Record<ViewId, View> = {
 
   /* ---- portfolio stops (see stops.ts) ---- */
   /** The spray tag over the desk, with the monitor and lamp in the bottom of frame for context. */
-  archive: { label: 'Archive', position: [-1.62, 1.72, 0.75], target: [-2.0, 1.92, -HALF_D], fov: 40 },
+  archive: { label: 'Camera reel', position: [-0.54, 1.65, -HALF_D + 2.1], target: [-0.54, 1.6, -HALF_D + 1.58], fov: 32 },
   /** Straight down the wardrobe bay, low enough that the rail sits in the upper third. */
   rack: { label: 'Rack', position: [-0.5, 1.42, 1.05], target: [-0.54, 1.3, -HALF_D], fov: 47 },
   /** Over the foot of the bed, out through the window with the neon bolt on the pier. */

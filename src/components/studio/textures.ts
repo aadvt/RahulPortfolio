@@ -9,6 +9,7 @@
 import * as THREE from 'three';
 import { fbm, ridged, clamp01, lerp, smoothstep, mulberry32, type Noise2D } from './noise';
 import type { Phase } from './ambience';
+import { PROFILE } from './stops';
 
 export type Surface = {
   id: string;
@@ -905,8 +906,10 @@ export function badgeTexture(): THREE.CanvasTexture {
     ctx.font = '700 17px ui-monospace, "Courier New", monospace';
     ctx.fillStyle = 'rgba(40,34,36,0.66)';
     ctx.textAlign = 'right';
-    ctx.fillText('ALL AREAS', W - PAD, 700);
-    ctx.fillText('STUDIO ACCESS', W - PAD, 722);
+    ctx.fillText('INSTAGRAM', W - PAD, 697);
+    ctx.font = '700 20px ui-monospace, "Courier New", monospace';
+    ctx.fillStyle = ink;
+    ctx.fillText(PROFILE.instagram.handle, W - PAD, 722);
     ctx.textAlign = 'left';
 
     /* ---- wear over the top of everything ---- */

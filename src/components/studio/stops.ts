@@ -65,11 +65,11 @@ export const STOPS: Stop[] = [
   {
     id: 'archive',
     code: '03',
-    title: 'Archive',
-    object: 'The wall',
-    line: 'Selected identity fragments, motion tests and visual systems.',
+    title: 'Reel',
+    object: 'Camera reel',
+    line: 'Campaign films from the studio.',
     view: 'archive',
-    anchor: [TAG.x, TAG.y, -HALF_D + 0.01],
+    anchor: [-0.54, 2.02, -HALF_D + 0.6],
   },
   {
     id: 'rack',

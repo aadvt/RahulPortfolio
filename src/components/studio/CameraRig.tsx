@@ -28,8 +28,18 @@ import { OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
 import { VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
-import { TOUR, LAST, stopIndex, bindTourInput } from './tour';
+import { TOUR, LAST, WORK_STOP, REEL_STOP, REEL_CAMERA_HOLD, stopIndex, bindTourInput } from './tour';
+import { SHOULDER_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+
+/** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
+function tourView(view: keyof typeof VIEWS) {
+  return view === 'monitor' && usesMobileFilm() ? SCREEN_VIEW : VIEWS[view];
+}
 import { panelInset } from './hud/layout';
+
+const PHONE_SHOULDER_START = 0.48;
+const PHONE_SHOULDER_END = 0.74;
+const PHONE_SHOULDER_SECONDS = 1.3;
 
 type Controls = React.ComponentRef<typeof OrbitControls>;
 
@@ -64,16 +74,39 @@ function liftFor(a: View, b: View) {
 /** Camera pose at progress `p` along the walk. Writes into `out`. */
 function poseAt(p: number, aspect: number, out: { pos: THREE.Vector3; target: THREE.Vector3; fov: number }) {
   const i = Math.min(LAST - 1, Math.max(0, Math.floor(p)));
-  const a = VIEWS[STOPS[i].view];
-  const b = VIEWS[STOPS[i + 1].view];
-  const f = THREE.MathUtils.clamp(p - i, 0, 1);
+  const a = tourView(STOPS[i].view);
+  const b = tourView(STOPS[i + 1].view);
+  const progress = THREE.MathUtils.clamp(p - i, 0, 1);
+  const f = i === REEL_STOP
+    ? THREE.MathUtils.clamp((progress - REEL_CAMERA_HOLD) / (1 - REEL_CAMERA_HOLD), 0, 1)
+    : progress;
   // A little dwell at each stop when scrolling straight past it.
   const k = f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * 0.6;
+
+  // Into or out of the phone: go via the over-the-shoulder shot, with a beat
+  // there before the push into the screen (the same path a click flies).
+  if (b === SCREEN_VIEW || a === SCREEN_VIEW) {
+    const into = b === SCREEN_VIEW;
+    const ease = (x: number) => x * x * (3 - 2 * x);
+    const split = into ? PHONE_SHOULDER_START : 0.4;
+    const resume = into ? PHONE_SHOULDER_END : split;
+    const travel = into ? f : k;
+    const [from, to, kk] = travel < split
+      ? [a, SHOULDER_VIEW, ease(travel / split)]
+      : [SHOULDER_VIEW, b, ease(Math.max(0, travel - resume) / (1 - resume))];
+    const long = into ? from === a : to === b;
+    blend(from, to, kk, long ? liftFor(from, to) : 0, aspect, out);
+    return out;
+  }
+  blend(a, b, k, liftFor(a, b), aspect, out);
+  return out;
+}
+
+function blend(a: View, b: View, k: number, lift: number, aspect: number, out: { pos: THREE.Vector3; target: THREE.Vector3; fov: number }) {
   out.pos.set(...a.position).lerp(new THREE.Vector3(...b.position), k);
-  out.pos.y += Math.sin(Math.PI * k) * liftFor(a, b);
+  out.pos.y += Math.sin(Math.PI * k) * lift;
   out.target.set(...a.target).lerp(new THREE.Vector3(...b.target), k);
   out.fov = fovFor(a, aspect) + (fovFor(b, aspect) - fovFor(a, aspect)) * k;
-  return out;
 }
 
 const IDLE_AFTER = 4.5; // seconds without input before the overview starts to sway
@@ -89,6 +122,7 @@ export default function CameraRig() {
 
   const tween = useRef<gsap.core.Tween | null>(null);
   const flying = useRef(false);
+  const shoulderTime = useRef(0);
   const introDone = useRef(false);
   const lastInput = useRef(0);
   const sway = useRef<{ base: THREE.Vector3; phase: number; amp: number } | null>(null);
@@ -104,7 +138,7 @@ export default function CameraRig() {
   /* ---------------------------------------------------------------- */
 
   /** Fly to `v`. `from` overrides the start (used by the intro). */
-  const fly = (v: View, opts: { duration?: number; ease?: string; lift?: number; onDone?: () => void } = {}) => {
+  const fly = (v: View, opts: { duration?: number; delay?: number; ease?: string; lift?: number; onDone?: () => void } = {}) => {
     const c = controls.current;
     if (!c) {
       // Controls not mounted yet: place the camera outright rather than drop
@@ -163,6 +197,7 @@ export default function CameraRig() {
     tween.current = gsap.to(state, {
       k: 1,
       duration,
+      delay: opts.delay ?? 0,
       ease: opts.ease ?? 'power3.inOut',
       onUpdate: () => apply(state.k),
       onComplete: () => {
@@ -171,6 +206,29 @@ export default function CameraRig() {
         lastInput.current = performance.now() / 1000;
         arrive();
       },
+    });
+  };
+
+  /**
+   * Fly to a named view. On phones, Work is two moves: in behind Rahul's
+   * shoulder, a beat, then a push into the phone screen in his hands.
+   */
+  const flyView = (id: keyof typeof VIEWS, opts: Parameters<typeof fly>[1] = {}) => {
+    setPhoneFocus(false);
+    const v = tourView(id);
+    if (v !== SCREEN_VIEW) return fly(v, opts);
+    fly(SHOULDER_VIEW, {
+      ...opts,
+      onDone: () => fly(SCREEN_VIEW, {
+        duration: 2,
+        delay: PHONE_SHOULDER_SECONDS,
+        ease: 'power2.inOut',
+        lift: 0,
+        onDone: () => {
+          setPhoneFocus(true);
+          opts.onDone?.();
+        },
+      }),
     });
   };
 
@@ -196,8 +254,7 @@ export default function CameraRig() {
   useEffect(() => {
     if (!ready || introDone.current) return;
     introDone.current = true;
-    const v = VIEWS[useStudioView.getState().view];
-    fly(v, {
+    flyView(useStudioView.getState().view, {
       duration: 2.9,
       ease: 'power4.out',
       lift: 0,
@@ -213,14 +270,14 @@ export default function CameraRig() {
       tourSet.current = null;
       return;
     }
-    fly(VIEWS[view]);
+    flyView(view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [view]);
 
   // Re-frame for the new aspect when the window changes shape between moves.
   useEffect(() => {
     if (flying.current || !introDone.current) return;
-    cam.fov = fovFor(VIEWS[useStudioView.getState().view], size.width / size.height);
+    cam.fov = fovFor(tourView(useStudioView.getState().view), size.width / size.height);
     cam.updateProjectionMatrix();
   }, [size.width, size.height, cam]);
 
@@ -273,7 +330,16 @@ export default function CameraRig() {
           fov: cam.fov - base.fov,
         };
       }
-      TOUR.p += (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
+      const next = TOUR.p + (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
+      const shoulder = WORK_STOP - 1 + PHONE_SHOULDER_START;
+      const enteredPhone = usesMobileFilm() && TOUR.p < WORK_STOP && TOUR.target >= shoulder;
+      if (enteredPhone && next >= shoulder && shoulderTime.current < PHONE_SHOULDER_SECONDS) {
+        if (TOUR.p >= shoulder) shoulderTime.current += Math.min(dt, 0.1);
+        TOUR.p = shoulder;
+      } else {
+        TOUR.p = next;
+        if (TOUR.p < shoulder || TOUR.p >= WORK_STOP) shoulderTime.current = 0;
+      }
       if (Math.abs(TOUR.target - TOUR.p) < 0.002 && Number.isInteger(TOUR.target)) {
         TOUR.p = TOUR.target;
         TOUR.moving = false;
@@ -287,9 +353,12 @@ export default function CameraRig() {
       cam.updateProjectionMatrix();
       c.update();
       if (!TOUR.moving) scrubbing.current = null;
+      setPhoneFocus(!TOUR.moving && STOPS[TOUR.p]?.view === 'monitor' && usesMobileFilm());
       lastInput.current = now;
 
-      const near = STOPS[Math.round(TOUR.p)].view;
+      const atReel = TOUR.p >= REEL_STOP && TOUR.p <= REEL_STOP + REEL_CAMERA_HOLD;
+      const atPhone = usesMobileFilm() && TOUR.p >= shoulder && TOUR.p < WORK_STOP;
+      const near = STOPS[atReel ? REEL_STOP : atPhone ? WORK_STOP : Math.round(TOUR.p)].view;
       if (near !== currentView) {
         tourSet.current = near;
         useStudioView.getState().setView(near);

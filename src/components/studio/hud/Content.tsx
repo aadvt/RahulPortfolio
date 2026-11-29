@@ -10,10 +10,9 @@
 
 import { useCallback, useState, type CSSProperties, type ReactNode } from 'react';
 import styles from './studio.module.css';
-import { PROFILE, SERVICES, ARCHIVE, FEEDBACK, goToStop, type StopId } from '../stops';
+import { PROFILE, SERVICES, FEEDBACK, goToStop, type StopId } from '../stops';
 import { REELS } from '../media';
 import { useMonitor } from '../monitor';
-import { useLightbox } from './Lightbox';
 
 const d = (n: number) => ({ '--d': n }) as CSSProperties;
 
@@ -108,6 +107,8 @@ export function AboutContent() {
             <dd>{PROFILE.since}</dd>
             <dt>Status</dt>
             <dd>{PROFILE.status}</dd>
+            <dt>Instagram</dt>
+            <dd><a href={PROFILE.instagram.url} target="_blank" rel="noreferrer">{PROFILE.instagram.handle}</a></dd>
           </dl>
         </div>
       </div>
@@ -149,21 +150,31 @@ export function AboutContent() {
 /* ------------------------------------------------------------------ */
 
 export function ArchiveContent() {
-  const open = useLightbox((s) => s.open);
+  const films = REELS.slice(1);
+  const [selected, select] = useState(0);
+  const [playing, play] = useState(false);
+  const film = films[selected];
   return (
     <>
-      <h2 className={styles.h} style={d(0)}>
-        The <em>wall</em>
-      </h2>
-      <p className={styles.lede} style={d(1)}>
-        Selected identity fragments, motion tests and visual systems — pinned up the way they live in the studio.
-      </p>
-      <div className={styles.grid} style={d(2)}>
-        {ARCHIVE.map((src, i) => (
-          <button key={src} type="button" className={styles.shot} onClick={() => open(i)} aria-label={`Open image ${i + 1}`}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={src} alt="" loading="lazy" />
-            <span>{String(i + 1).padStart(2, '0')}</span>
+      <h2 className={styles.h}>Camera <em>reel</em></h2>
+      <div className={styles.projection}>
+        {playing ? (
+          <iframe key={film.id} title={film.name} src={`https://player.vimeo.com/video/${film.id}?autoplay=1&playsinline=1&dnt=1`}
+            allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
+        ) : (
+          <button type="button" onClick={() => play(true)} aria-label={`Play ${film.name}`}>
+            <img src={film.poster} alt="" /><span>Play film</span>
+          </button>
+        )}
+      </div>
+      <p className={styles.lede}>{film.client} / {film.name}</p>
+      <div className={styles.contactStrip} aria-label="Campaign films" role="group">
+        {films.map((entry, i) => (
+          <button key={entry.id} type="button" aria-pressed={selected === i}
+            aria-label={`Play ${entry.client}, ${entry.name}`}
+            onClick={() => { select(i); play(true); }}>
+            <img src={entry.poster} alt="" loading="lazy" />
+            <span>{entry.client}</span>
           </button>
         ))}
       </div>

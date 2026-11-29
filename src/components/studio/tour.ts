@@ -17,8 +17,13 @@ import { STOPS, useStudioUI, stopForView } from './stops';
 import { useStudioView } from './views';
 import { useLightbox } from './hud/Lightbox';
 import { prefersReducedMotion } from './interact';
+import { usesMobileFilm } from './mobileFilm';
 
 export const LAST = STOPS.length - 1;
+export const WORK_STOP = STOPS.findIndex((stop) => stop.id === 'work');
+export const REEL_STOP = STOPS.findIndex((stop) => stop.id === 'archive');
+export const REEL_CAMERA_HOLD = 0.7;
+export const REEL_REWIND_END = 0.42;
 
 export const TOUR = {
   /** Where the input wants the camera, in stops. */
@@ -71,7 +76,9 @@ export function scrub(d: number) {
   }
   if (!TOUR.moving) TOUR.p = TOUR.target = stopIndex();
   dir = Math.sign(d);
-  TOUR.target = Math.min(LAST, Math.max(0, TOUR.target + d));
+  const enteringPhone = d > 0 && TOUR.p < WORK_STOP && usesMobileFilm();
+  const limit = enteringPhone ? WORK_STOP : LAST;
+  TOUR.target = Math.min(limit, Math.max(0, TOUR.target + d * (enteringPhone ? 0.65 : 1)));
   TOUR.moving = true;
   window.clearTimeout(settleTimer);
   settleTimer = window.setTimeout(settle, SETTLE_AFTER);

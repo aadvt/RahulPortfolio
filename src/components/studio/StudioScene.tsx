@@ -16,6 +16,7 @@ import Bed from './props/Bed';
 import { LaundryTower, Nightstand, NeonBolt } from './props/EastWall';
 import { GraffitiTag, Plaque, WaveSign, Poster, WallShelf } from './props/WallArt';
 import FloorProps from './props/FloorProps';
+import RackReel from './props/RackReel';
 import Avatar from './parts/Avatar';
 import Lighting from './Lighting';
 import { DESK } from './spec';
@@ -28,6 +29,7 @@ export default function StudioScene() {
       {/* shell + built-ins */}
       <Shell />
       <Wardrobe />
+      <RackReel />
       <DisplayShelf />
       <CityWindow />
       <DoorAlcove />

@@ -14,6 +14,7 @@ import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
 import { CONTENT } from './Content';
 import { PANEL_STOPS } from './layout';
+import { useMobileFilm } from '../mobileFilm';
 import { useAmbience, clockLabel } from '../ambience';
 import { setSoundOn, sfx } from '../sound';
 import { TOUR } from '../tour';
@@ -145,17 +146,16 @@ function TourTrack({ list }: { list: React.RefObject<HTMLOListElement | null> })
 function Title({ id }: { id: StopId }) {
   const stop = STOPS.find((s) => s.id === id)!;
   const letters = stop.title.toUpperCase().split('');
-  const atStop = id !== 'home';
 
   return (
     // keyed by stop so the letters replay their rise on every arrival
-    <div key={id} className={`${styles.title} ${atStop ? styles.titleAtStop : ''}`}>
+    <div key={id} className={`${styles.title} ${styles.titleAtStop}`}>
       <div className={styles.titleCode}>
         <b>Scene {stop.code}</b>
         <i />
         <span>{stop.object}</span>
       </div>
-      <h1 className={styles.titleWord} style={atStop ? { fontSize: 'clamp(48px, 6.4vw, 104px)' } : undefined}>
+      <h1 className={styles.titleWord} style={{ fontSize: 'clamp(48px, 6.4vw, 104px)' }}>
         <span aria-hidden="true">
           {letters.map((c, i) => (
             <span key={i} style={{ '--i': i } as CSSProperties}>
@@ -169,12 +169,6 @@ function Title({ id }: { id: StopId }) {
         </span>
       </h1>
       <p className={styles.titleLine}>{stop.line}</p>
-      {!atStop && (
-        <div className={styles.overviewActions}>
-          <button type="button" onClick={() => goToStop('work')}>Watch selected films <span aria-hidden="true">↗</span></button>
-          <button type="button" onClick={() => goToStop('contact')}>Get in touch</button>
-        </div>
-      )}
     </div>
   );
 }
@@ -252,6 +246,7 @@ function Panel({ id }: { id: StopId }) {
 /* ------------------------------------------------------------------ */
 
 export default function StudioHud() {
+  const mobileFilm = useMobileFilm();
   const stop = useStop();
   const landed = useStudioUI((s) => s.landed);
   const listOpen = useStudioUI((s) => s.listOpen);
@@ -366,9 +361,9 @@ export default function StudioHud() {
 
       {/* Scene title. Work and About go without: the reel has its own chrome,
           and the ID card *is* the title card — big type would sit on its print. */}
-      {stop.id !== 'work' && stop.id !== 'about' && <Title id={stop.id} />}
+      {(stop.id === 'rack' || stop.id === 'contact') && <Title id={stop.id} />}
 
-      {stop.id === 'work' && (
+      {stop.id === 'work' && !mobileFilm && (
         <div className={styles.caption}>
           <span style={{ color: '#f4f1ec' }}>Scene 01 — Work</span>
           <span>{monitorOn ? 'space play · ← → seek · n / p next film' : 'click the screen to roll the reel'}</span>

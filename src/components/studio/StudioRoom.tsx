@@ -21,6 +21,8 @@ import StudioHud from './hud/StudioHud';
 import IndexView from './hud/IndexView';
 import Loader from './hud/Loader';
 import Lightbox from './hud/Lightbox';
+import MobileFilm from './hud/MobileFilm';
+import { useMobileFilm } from './mobileFilm';
 import { panelWidth, sheetHeight } from './hud/layout';
 import styles from './hud/studio.module.css';
 
@@ -52,6 +54,9 @@ function hasWebGL() {
 
 export default function StudioRoom() {
   const view = useStudioView((s) => s.view);
+  const mobileFilm = useMobileFilm();
+  const landed = useStudioUI((s) => s.landed);
+  const listOpen = useStudioUI((s) => s.listOpen);
   const setView = useStudioView((s) => s.setView);
   const on = useMonitor((s) => s.on);
   const wake = useMonitor((s) => s.wake);
@@ -135,9 +140,9 @@ export default function StudioRoom() {
   // The machine follows the camera: arriving at the desk boots it, going
   // anywhere else puts it to sleep so no audio keeps playing off-screen.
   useEffect(() => {
-    if (view === 'monitor') wake();
+    if (view === 'monitor' && !mobileFilm) wake();
     else sleep();
-  }, [view, wake, sleep]);
+  }, [view, mobileFilm, wake, sleep]);
 
   // Escape backs out of any close-up. The player owns the key while it is
   // mounted, so this only runs once the monitor is asleep.
@@ -167,6 +172,7 @@ export default function StudioRoom() {
       <div className={styles.grain} aria-hidden="true" />
 
       <StudioHud />
+      {mobileFilm && landed && !listOpen && view === 'monitor' && <MobileFilm />}
       <IndexView />
       <Lightbox />
       <Loader />
