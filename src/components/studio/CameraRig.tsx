@@ -28,7 +28,7 @@ import { OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
 import { VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
-import { TOUR, LAST, WORK_STOP, REEL_STOP, REEL_CAMERA_HOLD, stopIndex, bindTourInput } from './tour';
+import { TOUR, LAST, WORK_STOP, stopIndex, bindTourInput } from './tour';
 import { DESK_PHONE_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
@@ -82,10 +82,7 @@ function poseAt(p: number, aspect: number, out: { pos: THREE.Vector3; target: TH
   const i = Math.min(LAST - 1, Math.max(0, Math.floor(p)));
   const a = tourView(STOPS[i].view);
   const b = tourView(STOPS[i + 1].view);
-  const progress = THREE.MathUtils.clamp(p - i, 0, 1);
-  const f = i === REEL_STOP
-    ? THREE.MathUtils.clamp((progress - REEL_CAMERA_HOLD) / (1 - REEL_CAMERA_HOLD), 0, 1)
-    : progress;
+  const f = THREE.MathUtils.clamp(p - i, 0, 1);
   // A little dwell at each stop when scrolling straight past it.
   const k = f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * 0.6;
 
@@ -240,29 +237,6 @@ export default function CameraRig() {
         },
       });
     };
-    if (id === 'archive') {
-      const from = THREE.MathUtils.clamp(TOUR.p, REEL_STOP - 1, REEL_STOP + REEL_CAMERA_HOLD);
-      return fly(v, {
-        ...opts,
-        onProgress: (k) => { TOUR.p = THREE.MathUtils.lerp(from, REEL_STOP, k); },
-      });
-    }
-    const rewindAt = REEL_STOP + REEL_CAMERA_HOLD;
-    const from = TOUR.p;
-    if (from >= REEL_STOP && from < rewindAt && !prefersReducedMotion() && controls.current) {
-      return fly({
-        ...VIEWS.archive,
-        position: cam.position.toArray(),
-        target: controls.current.target.toArray(),
-        fov: VIEWS.archive.fov,
-      }, {
-        duration: 0.85,
-        lift: 0,
-        ease: 'none',
-        onProgress: (k) => { TOUR.p = THREE.MathUtils.lerp(from, rewindAt, k); },
-        onDone: travel,
-      });
-    }
     travel();
   };
 
@@ -383,8 +357,7 @@ export default function CameraRig() {
       setPhoneFocus(!TOUR.moving && STOPS[TOUR.p]?.view === 'monitor' && usesMobileFilm());
       lastInput.current = now;
 
-      const atReel = TOUR.p >= REEL_STOP && TOUR.p <= REEL_STOP + REEL_CAMERA_HOLD;
-      const near = STOPS[atReel ? REEL_STOP : Math.round(TOUR.p)].view;
+      const near = STOPS[Math.round(TOUR.p)].view;
       if (near !== currentView) {
         tourSet.current = near;
         useStudioView.getState().setView(near);

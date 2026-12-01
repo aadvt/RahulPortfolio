@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL } from './spec';
+import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL, INSTANT_CAMERA } from './spec';
 
 export type ViewId =
   | 'hero'
@@ -69,7 +69,12 @@ export const VIEWS: Record<ViewId, View> = {
 
   /* ---- portfolio stops (see stops.ts) ---- */
   /** The spray tag over the desk, with the monitor and lamp in the bottom of frame for context. */
-  archive: { label: 'Camera reel', position: [-0.54, 1.65, -HALF_D + 2.1], target: [-0.54, 1.6, -HALF_D + 1.58], fov: 32 },
+  archive: {
+    label: 'Instant camera',
+    position: [INSTANT_CAMERA[0] + 0.17, INSTANT_CAMERA[1] + 0.47, INSTANT_CAMERA[2] + 0.68],
+    target: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.095, INSTANT_CAMERA[2] + 0.12],
+    fov: 39,
+  },
   /** Straight down the wardrobe bay, low enough that the rail sits in the upper third. */
   rack: { label: 'Rack', position: [-0.5, 1.42, 1.05], target: [-0.54, 1.3, -HALF_D], fov: 47 },
   /** Over the foot of the bed, out through the window with the neon bolt on the pier. */

@@ -33,7 +33,7 @@ const KEY: Record<StopId, { radius: number; intensity: number }> = {
   home: { radius: 1, intensity: 0 },
   work: { radius: 0.75, intensity: 0 }, // the screen lights itself
   about: { radius: 0.16, intensity: 3.2 },
-  archive: { radius: 1.05, intensity: 16 },
+  archive: { radius: 0.3, intensity: 1.45 },
   rack: { radius: 1.3, intensity: 15 },
   contact: { radius: 1.05, intensity: 8 },
 };

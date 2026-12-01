@@ -156,7 +156,7 @@ export function ArchiveContent() {
   const film = films[selected];
   return (
     <>
-      <h2 className={styles.h}>Camera <em>reel</em></h2>
+      <h2 className={styles.h}>Campaign <em>stills</em></h2>
       <div className={styles.projection}>
         {playing ? (
           <iframe key={film.id} title={film.name} src={`https://player.vimeo.com/video/${film.id}?autoplay=1&playsinline=1&dnt=1`}
@@ -168,11 +168,11 @@ export function ArchiveContent() {
         )}
       </div>
       <p className={styles.lede}>{film.client} / {film.name}</p>
-      <div className={styles.contactStrip} aria-label="Campaign films" role="group">
+      <div className={styles.contactStrip} aria-label="Campaign stills" role="group">
         {films.map((entry, i) => (
           <button key={entry.id} type="button" aria-pressed={selected === i}
-            aria-label={`Play ${entry.client}, ${entry.name}`}
-            onClick={() => { select(i); play(true); }}>
+            aria-label={`View ${entry.client}, ${entry.name}`}
+            onClick={() => { select(i); play(false); }}>
             <img src={entry.poster} alt="" loading="lazy" />
             <span>{entry.client}</span>
           </button>

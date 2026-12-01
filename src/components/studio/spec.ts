@@ -101,6 +101,8 @@ export const WARDROBE = {
   railY: 1.78,
 } as const;
 
+export const INSTANT_CAMERA = [-0.54, WARDROBE.topShelf + 0.02, -HALF_D + WARDROBE.depth - 0.072] as const;
+
 /** Lit display shelf — north wall, hard against the wardrobe's east side. */
 export const SHELF = {
   x0: 0.02,

@@ -65,9 +65,9 @@ export const STOPS: Stop[] = [
   {
     id: 'archive',
     code: '03',
-    title: 'Reel',
-    object: 'Camera reel',
-    line: 'Campaign films from the studio.',
+    title: 'Photos',
+    object: 'Instant camera',
+    line: 'Printed stills from the campaign films.',
     view: 'archive',
     anchor: [-0.54, 2.02, -HALF_D + 0.6],
   },

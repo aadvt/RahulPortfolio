@@ -21,9 +21,6 @@ import { usePhoneFocus, usesMobileFilm } from './mobileFilm';
 
 export const LAST = STOPS.length - 1;
 export const WORK_STOP = STOPS.findIndex((stop) => stop.id === 'work');
-export const REEL_STOP = STOPS.findIndex((stop) => stop.id === 'archive');
-export const REEL_CAMERA_HOLD = 0.7;
-export const REEL_REWIND_END = 0.42;
 
 export const TOUR = {
   /** Where the input wants the camera, in stops. */
