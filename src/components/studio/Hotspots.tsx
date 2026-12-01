@@ -7,19 +7,13 @@
  * deliberately generous — a 7 cm ID card is impossible to tap on a phone, but
  * the chair back it hangs from is not. The volumes never draw (colorWrite and
  * depthWrite off) yet still take the raycast.
- *
- * On top of that, two kinds of DOM label hang off each stop's anchor:
- *  - a numbered pin, shown only on the overview, so a first-time visitor can
- *    see at a glance that the room is a menu;
- *  - a hover tag ("03 — ARCHIVE · the wall"), shown when the pointer is on an
- *    object you are not already looking at.
  */
 
 import * as THREE from 'three';
 import { useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
-import { MONITOR as MON, BADGE, TAG, WARDROBE as WD, WINDOW as WIN, HALF_D } from './spec';
+import { MONITOR as MON, BADGE, INSTANT_CAMERA, WARDROBE as WD, WINDOW as WIN, HALF_D } from './spec';
 import { STOP_BY_ID, goToStop, useStop, useStudioUI, type StopId } from './stops';
 import styles from './hud/studio.module.css';
 
@@ -40,15 +34,15 @@ const VOLUMES: Volume[] = [
   },
   {
     id: 'archive',
-    center: [TAG.x, TAG.y, -HALF_D + 0.04],
-    size: [TAG.width, TAG.height, 0.08],
-    pin: [TAG.x + TAG.width * 0.36, TAG.y + TAG.height / 2 + 0.06, -HALF_D + 0.06],
+    center: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.13, INSTANT_CAMERA[2]],
+    size: [0.29, 0.25, 0.18],
+    pin: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.26, INSTANT_CAMERA[2]],
   },
   {
     id: 'rack',
-    center: [(WD.x0 + WD.x1) / 2, WD.height / 2, -HALF_D + WD.depth / 2],
-    size: [WD.x1 - WD.x0, WD.height, WD.depth + 0.02],
-    pin: [(WD.x0 + WD.x1) / 2, WD.height + 0.12, -HALF_D + WD.depth * 0.8],
+    center: [(WD.x0 + WD.x1) / 2, WD.railY / 2, -HALF_D + WD.depth / 2],
+    size: [WD.x1 - WD.x0, WD.railY, WD.depth + 0.02],
+    pin: [(WD.x0 + WD.x1) / 2, WD.railY, -HALF_D + WD.depth * 0.8],
   },
   {
     id: 'contact',
@@ -97,36 +91,12 @@ function Volume({ v, active, live }: { v: Volume; active: boolean; live: boolean
   );
 }
 
-function Pin({ v, index }: { v: Volume; index: number }) {
-  const stop = STOP_BY_ID[v.id];
-  const hover = useStudioUI((s) => s.hover === v.id);
-  return (
-    <Html position={v.pin} center zIndexRange={[30, 0]} style={{ pointerEvents: 'none' }}>
-      <button
-        type="button"
-        className={`${styles.pin} ${hover ? styles.pinHot : ''}`}
-        style={{ animationDelay: `${0.25 + index * 0.09}s` }}
-        onClick={() => goToStop(v.id)}
-        onPointerEnter={() => useStudioUI.getState().setHover(v.id)}
-        onPointerLeave={() => useStudioUI.getState().setHover(null)}
-        aria-label={`${stop.code} ${stop.title}`}
-      >
-        <span className={styles.pinDot} />
-        <span className={styles.pinCode}>{stop.code}</span>
-        <span className={styles.pinTitle}>{stop.title}</span>
-      </button>
-    </Html>
-  );
-}
-
 function HoverTag({ v }: { v: Volume }) {
   const stop = STOP_BY_ID[v.id];
   return (
     <Html position={v.pin} center zIndexRange={[31, 0]} style={{ pointerEvents: 'none' }}>
       <div className={styles.tag}>
-        <span className={styles.tagCode}>{stop.code}</span>
-        <span className={styles.tagTitle}>{stop.title}</span>
-        <span className={styles.tagObject}>{stop.object} · click to open</span>
+        {stop.title}
       </div>
     </Html>
   );
@@ -147,7 +117,6 @@ export default function Hotspots() {
     };
   }, [hover, stop.id]);
 
-  const overview = stop.id === 'home';
   const live = landed && !listOpen;
 
   return (
@@ -156,10 +125,7 @@ export default function Hotspots() {
         <Volume key={v.id} v={v} active={v.id === stop.id} live={live} />
       ))}
 
-      {live && overview && VOLUMES.map((v, i) => <Pin key={v.id} v={v} index={i} />)}
-
       {live &&
-        !overview &&
         VOLUMES.filter((v) => v.id === hover && v.id !== stop.id).map((v) => <HoverTag key={v.id} v={v} />)}
     </group>
   );

@@ -30,10 +30,21 @@ import { VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
 import { TOUR, LAST, WORK_STOP, stopIndex, bindTourInput } from './tour';
 import { DESK_PHONE_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+import { AVATAR } from './spec';
+
+const mobileOverview: View = {
+  ...VIEWS.hero,
+  target: [AVATAR.x, 0.95 * AVATAR.scale, AVATAR.z],
+  fov: 25,
+};
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
 function tourView(view: keyof typeof VIEWS) {
-  return view === 'monitor' && usesMobileFilm() ? SCREEN_VIEW : VIEWS[view];
+  if (usesMobileFilm()) {
+    if (view === 'hero') return mobileOverview;
+    if (view === 'monitor') return SCREEN_VIEW;
+  }
+  return VIEWS[view];
 }
 import { panelInset } from './hud/layout';
 

@@ -63,10 +63,7 @@ export default function Loader() {
           </span>
         ))}
       </div>
-      <div className={styles.loaderText}>
-        <span>{sceneReady ? 'Room ready' : 'Building the room in code…'}</span>
-        <span>Studio · reel 01</span>
-      </div>
+      <span className={styles.srOnly}>{sceneReady || failed ? 'Room ready' : 'Loading room'}</span>
     </div>
   );
 }

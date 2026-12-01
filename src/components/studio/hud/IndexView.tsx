@@ -12,7 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './studio.module.css';
-import { STOPS, goToStop, useStudioUI, useStop, type StopId } from '../stops';
+import { STOPS, STOP_BY_ID, goToStop, useStudioUI, useStop, type StopId } from '../stops';
 import { WorkContent, AboutContent, ArchiveContent, ServicesContent, ContactContent } from './Content';
 
 /** Room left above a section after a jump, clear of the fixed close button. */
@@ -87,7 +87,7 @@ export default function IndexView() {
     >
       {!failed && (
         <button type="button" className={`${styles.btn} ${styles.listClose}`} onClick={() => setOpen(false)}>
-          Back to the room <span className={styles.kbd}>esc</span>
+          Back to room
         </button>
       )}
 
@@ -104,43 +104,32 @@ export default function IndexView() {
                   if (el && main.current) main.current.scrollTo({ top: el.offsetTop - JUMP_OFFSET, behavior: 'smooth' });
                 }}
               >
-                <span>{s.code}</span>
                 {s.title}
               </a>
             </li>
           ))}
         </ul>
-        <span className={styles.brandSub}>
-          <span>Rahul® — index</span>
-          <span>{failed ? '3D unavailable' : 'or walk the room'}</span>
-        </span>
       </aside>
 
       <div className={styles.listMain} ref={main}>
         {failed && (
           <p className={styles.failNote}>
-            The 3D studio couldn&rsquo;t start on this device (WebGL is unavailable or the scene failed to render), so
-            here is the same portfolio as a page.
+            The 3D studio is unavailable on this device. Browse the portfolio below.
           </p>
         )}
-        {SECTIONS.map(({ id, render }) => {
-          const s = STOPS.find((x) => x.id === id)!;
-          return (
-            <article key={id} id={`index-${id}`} data-section={id} className={styles.listSection}>
+        {SECTIONS.map(({ id, render }) => (
+          <article key={id} id={`index-${id}`} data-section={id} className={styles.listSection}>
+            {!failed && (
               <header className={styles.listSectionHead}>
-                <span>
-                  <b>{s.code}</b> — {s.title}
-                </span>
-                {!failed && (
-                  <button type="button" className={styles.listVisit} onClick={() => visit(id)}>
-                    See it in the room →
-                  </button>
-                )}
+                <button type="button" className={styles.listVisit} onClick={() => visit(id)}
+                  aria-label={`View ${STOP_BY_ID[id].title} in the studio`}>
+                  View in studio
+                </button>
               </header>
-              {render()}
-            </article>
-          );
-        })}
+            )}
+            {render()}
+          </article>
+        ))}
       </div>
     </section>
   );

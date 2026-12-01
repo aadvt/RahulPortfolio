@@ -340,9 +340,7 @@ export default function Avatar() {
       {live && (hover || bubble) && (
         <Html position={[0, h + 0.14, 0]} center zIndexRange={[32, 0]} style={{ pointerEvents: 'none' }}>
           <div className={styles.tag}>
-            <span className={styles.tagCode}>{bubble ? 'Hey' : 'Rahul'}</span>
-            <span className={styles.tagTitle}>{bubble ? "I'm Rahul." : 'Say hi'}</span>
-            <span className={styles.tagObject}>{bubble ? 'Click anything that glows' : 'click to wave'}</span>
+            {bubble ? "I'm Rahul." : 'Say hi'}
           </div>
         </Html>
       )}

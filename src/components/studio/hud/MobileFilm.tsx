@@ -5,6 +5,7 @@ import { ChevronDown, ChevronUp, ExternalLink, Pause, Play, Volume2, VolumeX, X 
 import { REELS, type Reel } from '../media';
 import { useMonitor } from '../monitor';
 import { useStudioView } from '../views';
+import { stepStop } from '../stops';
 import { setPhoneFocus } from '../mobileFilm';
 import { useVimeoSdk, type VimeoGlobal, type VimeoPlayer } from '../parts/MonitorScreen';
 import styles from './studio.module.css';
@@ -74,7 +75,9 @@ function ActivePlayer({ film, muted, setMuted }: { film: Reel; muted: boolean; s
           void player.current?.setMuted(!muted).catch(() => {});
           setMuted(!muted);
         }} disabled={!sdk}><SoundIcon size={21} /></button>
-        <a href={`https://vimeo.com/${film.id}`} target="_blank" rel="noreferrer" aria-label="Watch on Vimeo"><ExternalLink size={20} /></a>
+        {(!waiting || hasPlayed) && (
+          <a href={`https://vimeo.com/${film.id}`} target="_blank" rel="noreferrer" aria-label="Watch on Vimeo" title="Watch on Vimeo"><ExternalLink size={20} /></a>
+        )}
       </div>
     </>
   );
@@ -86,7 +89,10 @@ export default function MobileFilm() {
   const selected = useMonitor(s => s.track);
   const setTrack = useMonitor(s => s.setTrack);
   const initialTrack = useRef(selected);
+  const leaving = useRef(false);
+  const exitSwipe = useRef<{ x: number; y: number } | null>(null);
   const [muted, setMuted] = useState(true);
+  const atLastFilm = selected === REELS.length - 1;
 
   useLayoutEffect(() => {
     dialog.current?.showModal();
@@ -99,6 +105,13 @@ export default function MobileFilm() {
     useStudioView.getState().setView('hero');
   }
 
+  function continueTour() {
+    if (leaving.current) return;
+    leaving.current = true;
+    setPhoneFocus(false);
+    stepStop(1);
+  }
+
   function scrollTo(index: number) {
     const rail = list.current;
     if (rail) rail.scrollTo({ top: index * rail.clientHeight, behavior: 'smooth' });
@@ -107,12 +120,29 @@ export default function MobileFilm() {
   return (
     <dialog ref={dialog} className={styles.phoneFeed} aria-label="Studio films" onCancel={event => { event.preventDefault(); close(); }}>
       <div className={styles.phoneFeedHeader}>
-        <span>STUDIO / FILMS</span>
         <button autoFocus type="button" aria-label="Return to room" onClick={close}><X size={23} /></button>
       </div>
       <div ref={list} className={styles.phoneFeedList} tabIndex={0} aria-label="Swipe to browse films"
+        onTouchStart={event => {
+          const rail = event.currentTarget;
+          const atEnd = rail.scrollHeight - rail.clientHeight - rail.scrollTop <= 2;
+          const touch = event.touches[0];
+          exitSwipe.current = atLastFilm && atEnd && event.touches.length === 1
+            ? { x: touch.clientX, y: touch.clientY }
+            : null;
+        }}
+        onTouchCancel={() => { exitSwipe.current = null; }}
+        onTouchEnd={event => {
+          const start = exitSwipe.current;
+          exitSwipe.current = null;
+          if (!start || event.touches.length) return;
+          const touch = event.changedTouches[0];
+          const rise = start.y - touch.clientY;
+          if (rise >= 56 && rise > Math.abs(start.x - touch.clientX)) continueTour();
+        }}
         onScroll={event => {
           const rail = event.currentTarget;
+          if (!rail.clientHeight) return;
           const index = Math.max(0, Math.min(REELS.length - 1, Math.round(rail.scrollTop / rail.clientHeight)));
           if (index !== selected) setTrack(index);
         }}>
@@ -129,7 +159,12 @@ export default function MobileFilm() {
       </div>
       <div className={styles.phoneFeedNav}>
         <button type="button" aria-label="Previous film" disabled={selected === 0} onClick={() => scrollTo(selected - 1)}><ChevronUp size={22} /></button>
-        <button type="button" aria-label="Next film" disabled={selected === REELS.length - 1} onClick={() => scrollTo(selected + 1)}><ChevronDown size={22} /></button>
+        <button type="button" aria-label={atLastFilm ? 'Continue studio tour' : 'Next film'}
+          data-continue={atLastFilm || undefined}
+          onClick={atLastFilm ? continueTour : () => scrollTo(selected + 1)}>
+          {atLastFilm && <span>Continue</span>}
+          <ChevronDown size={22} />
+        </button>
       </div>
     </dialog>
   );

@@ -88,10 +88,9 @@ const PX_W = 1474;
 const PX_H = 600;
 const BAR_H = 36;
 const CTL_H = 76;
-const TASK_H = 28;
 const SIDE_W = 268;
 const STAGE_W = PX_W - SIDE_W;
-const STAGE_H = PX_H - BAR_H - CTL_H - TASK_H;
+const STAGE_H = PX_H - BAR_H - CTL_H;
 
 /**
  * A master stored on its side goes in a box the size of the stage *turned
@@ -130,7 +129,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
   const [muted, setMuted] = useState(true);
   const [loop, setLoop] = useState(false);
   const [theatre, setTheatre] = useState(false);
-  const [now, setNow] = useState('');
 
   // Playback state the effects and key handlers need to read without
   // re-subscribing to every one of them.
@@ -142,15 +140,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
   // Whatever was selected last time the desk was visited. Frozen at mount so
   // the iframe's src never changes — swapping it would tear the SDK off.
   const booted = useRef(track).current;
-
-  /* ---- wall clock in the title bar ---- */
-  useEffect(() => {
-    const tick = () =>
-      setNow(new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
-    tick();
-    const t = window.setInterval(tick, 15000);
-    return () => window.clearInterval(t);
-  }, []);
 
   /* ---- attach the SDK to the iframe, once ---- */
   useEffect(() => {
@@ -294,15 +283,8 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
       {/* ---------- title bar ---------- */}
       <header className="rmBar">
-        <span className="rmDots">
-          <i className="rmClose" onClick={onSleep} title="Sleep (Esc)" />
-          <i className="rmMin" />
-          <i className="rmMax" />
-        </span>
-        <span className="rmTitle">
-          REEL PLAYER <em>—</em> {reel.client} / {reel.name}
-        </span>
-        <span className="rmClock">{now}</span>
+        <span className="rmTitle">{reel.client} / {reel.name}</span>
+        <button type="button" className="rmExit" onClick={onSleep}>Back to room</button>
       </header>
 
       <div className={`rmBody${theatre ? ' rmTheatre' : ''}`}>
@@ -349,11 +331,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
             referrerPolicy="strict-origin-when-cross-origin"
             frameBorder="0"
           />
-          {muted && (
-            <button className="rmUnmute" onClick={toggleMute}>
-              🔇 CLICK FOR SOUND
-            </button>
-          )}
           <span className="rmGlass" />
         </section>
       </div>
@@ -434,17 +411,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
         </div>
       </footer>
 
-      {/* ---------- taskbar ---------- */}
-      <div className="rmTask">
-        <span className="rmLogo">◈ studio.os</span>
-        <span className="rmApp">▸ reel-player</span>
-        <span className="rmDim">vimeo · {reel.client.toLowerCase()}</span>
-        <span className="rmSpacer" />
-        <span className="rmDim">space · ←→ · m · n/p</span>
-        <button className="rmSleep" onClick={onSleep}>
-          ⏻ back to room
-        </button>
-      </div>
     </div>
   );
 }
@@ -463,14 +429,9 @@ const CSS = /* css */ `
 
 .rmBar{flex:0 0 ${BAR_H}px;display:flex;align-items:center;gap:14px;padding:0 14px;
   background:linear-gradient(#191622,#111017);border-bottom:1px solid #241f30;}
-.rmDots{display:flex;gap:7px;}
-.rmDots i{width:11px;height:11px;border-radius:50%;display:block;}
-.rmClose{background:#ff5f57;cursor:pointer;}
-.rmMin{background:#febc2e;}
-.rmMax{background:#28c840;}
-.rmTitle{font-size:12px;color:#9b90ad;letter-spacing:.12em;}
-.rmTitle em{font-style:normal;opacity:.4;padding:0 2px;}
-.rmClock{margin-left:auto;font-size:12px;color:#6f6681;letter-spacing:.1em;}
+.rmTitle{font-size:12px;color:#f2efeb;letter-spacing:.08em;}
+.rmOS .rmExit{margin-left:auto;color:#f2efeb;padding:6px 12px;border:1px solid #605969;}
+.rmOS .rmExit:hover{border-color:#f2efeb;}
 
 .rmBody{flex:1 1 auto;display:flex;min-height:0;}
 
@@ -508,14 +469,6 @@ const CSS = /* css */ `
 .rmGlass{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,0) 34%),
              radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%);}
-/* These two need the .rmOS prefix: ".rmOS button" would otherwise out-specify
-   a bare class and reset both colour and background. */
-.rmOS .rmUnmute{position:absolute;right:16px;bottom:16px;padding:8px 15px;border-radius:999px;
-  font-size:11px;font-weight:700;letter-spacing:.14em;color:#0b0810;background:#b750ff;
-  box-shadow:0 0 24px rgba(183,80,255,.55);animation:rmPulse 2.4s ease-in-out infinite;}
-.rmOS .rmUnmute:hover{background:#c877ff;}
-@keyframes rmPulse{0%,100%{opacity:.85}50%{opacity:1}}
-
 .rmCtl{flex:0 0 ${CTL_H}px;padding:9px 16px 6px;background:linear-gradient(#0d0c13,#08080c);
   border-top:1px solid #1d1926;}
 
@@ -552,15 +505,6 @@ const CSS = /* css */ `
 .rmVol::-moz-range-track{height:3px;border-radius:2px;background:#2a2338;}
 .rmVol::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:50%;background:#b750ff;}
 
-.rmTask{flex:0 0 ${TASK_H}px;display:flex;align-items:center;gap:16px;padding:0 14px;
-  font-size:10px;letter-spacing:.16em;color:#5d5570;
-  background:#0a0910;border-top:1px solid #1a1622;}
-.rmLogo{color:#b750ff;}
-.rmApp{color:#9b90ad;}
-.rmDim{opacity:.75;}
-.rmSpacer{flex:1 1 auto;}
-.rmOS .rmSleep{color:#9b90ad;letter-spacing:.16em;}
-.rmOS .rmSleep:hover{color:#b750ff;}
 `;
 
 /* ------------------------------------------------------------------ */

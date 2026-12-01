@@ -89,50 +89,25 @@ export function AboutContent() {
         <figure className={styles.polaroid} style={{ margin: 0 }}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={PROFILE.portrait} alt={`Portrait of ${PROFILE.name}`} loading="lazy" />
-          <figcaption>{PROFILE.handle}</figcaption>
-          <span className={styles.star} aria-hidden="true">
-            ★
-          </span>
         </figure>
         <div>
-          <h2 className={styles.h}>
-            Rahul
-            <br />
-            <em>T D</em>
-          </h2>
-          <dl className={styles.facts}>
-            <dt>Role</dt>
-            <dd>{PROFILE.role}</dd>
-            <dt>Since</dt>
-            <dd>{PROFILE.since}</dd>
-            <dt>Status</dt>
-            <dd>{PROFILE.status}</dd>
-            <dt>Instagram</dt>
-            <dd><a href={PROFILE.instagram.url} target="_blank" rel="noreferrer">{PROFILE.instagram.handle}</a></dd>
-          </dl>
+          <h2 className={styles.h}>{PROFILE.name}</h2>
+          <p className={styles.aboutRole}>{PROFILE.role}</p>
+          <a href={PROFILE.instagram.url} target="_blank" rel="noreferrer" aria-label="Rahul on Instagram">
+            {PROFILE.instagram.handle}
+          </a>
         </div>
       </div>
 
       <p className={styles.lede} style={d(1)}>
-        {PROFILE.intro[0]}
-      </p>
-      <p className={styles.p} style={d(2)}>
         {PROFILE.intro[1]}
       </p>
 
-      <div className={styles.stickers} style={d(3)}>
-        {PROFILE.traits.map((t, i) => (
-          <span key={t} className={styles.sticker} style={{ '--r': `${[-3, 2, -1.5, 3][i % 4]}deg` } as CSSProperties}>
-            {t}
-          </span>
-        ))}
-      </div>
-
-      <Label code="★" n={4}>
+      <Label n={2}>
         What people say
       </Label>
       {FEEDBACK.map((f, i) => (
-        <figure key={f.name} className={styles.quote} style={d(5 + i)}>
+        <figure key={f.name} className={styles.quote} style={d(3 + i)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={f.avatar} alt="" loading="lazy" />
           <div>

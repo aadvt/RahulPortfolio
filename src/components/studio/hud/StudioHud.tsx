@@ -1,23 +1,16 @@
 'use client';
 
-/**
- * Everything drawn over the canvas. Styled as a camera slate rather than an
- * app: a REC light and running timecode, a scene number and title per stop, a
- * crosshair frame around the subject, and a rail of stops along the bottom.
- */
-
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { ChevronLeft, ChevronRight, Lightbulb, LightbulbOff, Volume2, VolumeX, X } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
 import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
 import { CONTENT } from './Content';
 import { PANEL_STOPS } from './layout';
-import { useMobileFilm } from '../mobileFilm';
-import { useAmbience, clockLabel } from '../ambience';
+import { useAmbience } from '../ambience';
 import { setSoundOn, sfx } from '../sound';
-import { TOUR } from '../tour';
 
 /** Flip the room's sound; called from a click or key, so audio may start. */
 function toggleSound() {
@@ -31,151 +24,27 @@ function toggleLights() {
   sfx.toggle();
 }
 
-/* ------------------------------------------------------------------ */
-/* Room controls: the visitor's clock, the light switch, sound          */
-/* ------------------------------------------------------------------ */
-
 function RoomControls() {
-  const hour = useAmbience((s) => s.hour);
-  const phase = useAmbience((s) => s.phase);
   const lightsOn = useAmbience((s) => s.lightsOn);
   const muted = useAmbience((s) => s.muted);
+  const lightLabel = lightsOn ? 'Turn lights off' : 'Turn lights on';
+  const soundLabel = muted ? 'Turn sound on' : 'Turn sound off';
+  const LightIcon = lightsOn ? Lightbulb : LightbulbOff;
+  const SoundIcon = muted ? VolumeX : Volume2;
+
   return (
     <>
-      <span className={`${styles.tc} ${styles.clock}`} title="Your local time, outside the window">
-        {clockLabel(hour)} · {phase}
-      </span>
-      {/* On phones the words drop and the glyphs carry the meaning. */}
-      <button
-        type="button"
-        className={`${styles.btn} ${lightsOn ? '' : styles.btnHot}`}
-        onClick={toggleLights}
-        aria-pressed={!lightsOn}
-        aria-label={lightsOn ? 'Turn the lights off' : 'Turn the lights on'}
-      >
-        <span className={styles.btnGlyph} aria-hidden="true">
-          ◐
-        </span>
-        <span className={styles.btnWord}>{lightsOn ? 'Lights' : 'Neon'}</span> <span className={styles.kbd}>L</span>
+      <button type="button" className={styles.hudButton} onClick={toggleLights}
+        title={lightLabel} aria-label={lightLabel} aria-pressed={lightsOn}>
+        <LightIcon size={17} aria-hidden="true" />
       </button>
-      <button
-        type="button"
-        className={`${styles.btn} ${muted ? '' : styles.btnHot}`}
-        onClick={toggleSound}
-        aria-pressed={!muted}
-        aria-label={muted ? 'Turn sound on' : 'Turn sound off'}
-      >
-        <span className={styles.btnGlyph} aria-hidden="true">
-          ♪
-        </span>
-        <span className={styles.btnWord}>Sound {muted ? 'off' : 'on'}</span> <span className={styles.kbd}>M</span>
+      <button type="button" className={styles.hudButton} onClick={toggleSound}
+        title={soundLabel} aria-label={soundLabel} aria-pressed={!muted}>
+        <SoundIcon size={17} aria-hidden="true" />
       </button>
     </>
   );
 }
-
-/* ------------------------------------------------------------------ */
-/* Timecode                                                            */
-/* ------------------------------------------------------------------ */
-
-/** HH:MM:SS:FF at 24 fps since the room opened. Written straight to the DOM. */
-function Timecode() {
-  const el = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    const t0 = performance.now();
-    let raf = 0;
-    let last = '';
-    const pad = (n: number) => String(n).padStart(2, '0');
-    const tick = () => {
-      const s = (performance.now() - t0) / 1000;
-      const tc = `${pad(Math.floor(s / 3600))}:${pad(Math.floor(s / 60) % 60)}:${pad(Math.floor(s) % 60)}:${pad(
-        Math.floor((s % 1) * 24)
-      )}`;
-      if (tc !== last && el.current) el.current.textContent = tc;
-      last = tc;
-      raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, []);
-  return (
-    <span className={styles.tc} ref={el}>
-      00:00:00:00
-    </span>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Walk progress                                                       */
-/* ------------------------------------------------------------------ */
-
-/**
- * A red line along the top of the stop rail that follows the camera along the
- * walk, so scrolling reads as moving through the room. Its end sits under the
- * stop the camera is at, and slides between stops as the scroll scrubs.
- */
-function TourTrack({ list }: { list: React.RefObject<HTMLOListElement | null> }) {
-  const bar = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    let raf = 0;
-    let last = -1;
-    const tick = () => {
-      raf = requestAnimationFrame(tick);
-      const items = list.current?.querySelectorAll<HTMLElement>('[data-stop]');
-      if (!items?.length || !bar.current) return;
-      const p = TOUR.p;
-      if (Math.abs(p - last) < 1e-4) return;
-      last = p;
-      const i = Math.min(items.length - 1, Math.floor(p));
-      const a = items[i];
-      const b = items[Math.min(items.length - 1, i + 1)];
-      const end = (el: HTMLElement) => el.offsetLeft + el.offsetWidth;
-      const x = end(a) + (end(b) - end(a)) * (p - i);
-      bar.current.style.transform = `scaleX(${x})`;
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [list]);
-  return <span className={styles.navTrack} ref={bar} aria-hidden="true" />;
-}
-
-/* ------------------------------------------------------------------ */
-/* Scene title                                                         */
-/* ------------------------------------------------------------------ */
-
-function Title({ id }: { id: StopId }) {
-  const stop = STOPS.find((s) => s.id === id)!;
-  const letters = stop.title.toUpperCase().split('');
-
-  return (
-    // keyed by stop so the letters replay their rise on every arrival
-    <div key={id} className={`${styles.title} ${styles.titleAtStop}`}>
-      <div className={styles.titleCode}>
-        <b>Scene {stop.code}</b>
-        <i />
-        <span>{stop.object}</span>
-      </div>
-      <h1 className={styles.titleWord} style={{ fontSize: 'clamp(48px, 6.4vw, 104px)' }}>
-        <span aria-hidden="true">
-          {letters.map((c, i) => (
-            <span key={i} style={{ '--i': i } as CSSProperties}>
-              {c === ' ' ? ' ' : c}
-            </span>
-          ))}
-        </span>
-        <span className={styles.srOnly}>{stop.title}</span>
-        <span className={styles.titleGhost} aria-hidden="true">
-          {stop.title.toUpperCase()}
-        </span>
-      </h1>
-      <p className={styles.titleLine}>{stop.line}</p>
-    </div>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Panel                                                               */
-/* ------------------------------------------------------------------ */
 
 /**
  * The panel wipes shut, swaps its content while closed, then wipes open on
@@ -214,27 +83,20 @@ function Panel({ id }: { id: StopId }) {
         aria-hidden={!visible}
         inert={!visible}
       >
-        <span className={styles.panelGrip} aria-hidden="true" />
         <header className={styles.panelHead}>
-          <span>
-            <b>Scene {stop.code}</b> / {stop.title}
-          </span>
-          <button type="button" className={styles.panelClose} onClick={() => setHidden(true)}>
-            Hide <span aria-hidden="true">×</span>
+          <button type="button" className={styles.panelClose} onClick={() => setHidden(true)}
+            title="Hide details" aria-label="Hide details">
+            <X size={18} aria-hidden="true" />
           </button>
         </header>
         <div className={styles.panelBody} ref={body} key={shown}>
           {render?.()}
         </div>
-        <footer className={styles.panelFoot}>
-          <span className={styles.barcode} aria-hidden="true" />
-          <span>Rahul® — studio / {new Date().getFullYear()}</span>
-        </footer>
       </aside>
 
       {open && hidden && render && (
         <button type="button" className={`${styles.btn} ${styles.panelTab}`} onClick={() => setHidden(false)}>
-          Show {stop.title} ↗
+          Show details
         </button>
       )}
     </>
@@ -246,16 +108,12 @@ function Panel({ id }: { id: StopId }) {
 /* ------------------------------------------------------------------ */
 
 export default function StudioHud() {
-  const mobileFilm = useMobileFilm();
   const stop = useStop();
   const landed = useStudioUI((s) => s.landed);
   const listOpen = useStudioUI((s) => s.listOpen);
   const setListOpen = useStudioUI((s) => s.setListOpen);
-  const panelHidden = useStudioUI((s) => s.panelHidden);
-  const monitorOn = useMonitor((s) => s.on);
   const view = useStudioView((s) => s.view);
   const setView = useStudioView((s) => s.setView);
-  const rail = useRef<HTMLOListElement>(null);
   const [debug, setDebug] = useState(false);
 
   useEffect(() => {
@@ -301,103 +159,36 @@ export default function StudioHud() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
-  // Keep the active stop scrolled into view on the phone rail.
-  useEffect(() => {
-    // Scroll the rail itself — scrollIntoView would also nudge every scrollable
-    // ancestor, which on iOS can shift the whole fixed-height page.
-    const list = rail.current;
-    const el = list?.querySelector<HTMLElement>(`[data-stop="${stop.id}"]`);
-    if (!list || !el || list.scrollWidth <= list.clientWidth) return;
-    list.scrollTo({ left: el.offsetLeft - (list.clientWidth - el.offsetWidth) / 2, behavior: 'smooth' });
-  }, [stop.id]);
-
-  const framed = PANEL_STOPS.includes(stop.id);
-
   return (
     <div className={`${styles.hud} ${landed && !listOpen ? styles.hudOn : ''}`} inert={!landed || listOpen}>
-      {/* crosshair round the subject */}
-      <div
-        className={`${styles.frame} ${framed ? styles.frameOn : ''} ${framed && !panelHidden ? styles.frameWithPanel : ''}`}
-        aria-hidden="true"
-      >
-        <span className={styles.corner} />
-        <span className={styles.corner} />
-        <span className={styles.corner} />
-        <span className={styles.corner} />
-        <span className={styles.frameLabel}>
-          <b>●</b> Focus — {stop.object}
-        </span>
-      </div>
-
-      {/* top bar */}
       <div className={styles.top}>
         <Link href="/" className={styles.brand} aria-label="Back to the main site">
           <span className={styles.brandMark}>
             Rahul<sup>®</sup>
           </span>
-          <span className={styles.brandSub}>
-            <span className={styles.brandBack}>← Site</span>
-            <span>Independent studio</span>
-          </span>
         </Link>
 
         <div className={styles.topRight}>
-          <span className={styles.rec}>
-            <span className={styles.recDot} />
-            <span>Rec</span>
-          </span>
-          <Timecode />
           <RoomControls />
           <button
             type="button"
-            className={styles.btn}
+            className={styles.hudButton}
             onClick={() => setListOpen(true)}
             aria-label="Open the portfolio index"
           >
-            Index <span className={styles.kbd}>I</span>
+            Index
           </button>
         </div>
       </div>
 
-      {/* Scene title. Work and About go without: the reel has its own chrome,
-          and the ID card *is* the title card — big type would sit on its print. */}
-      {(stop.id === 'rack' || stop.id === 'contact') && <Title id={stop.id} />}
-
-      {stop.id === 'work' && !mobileFilm && (
-        <div className={styles.caption}>
-          <span style={{ color: '#f4f1ec' }}>Scene 01 — Work</span>
-          <span>{monitorOn ? 'space play · ← → seek · n / p next film' : 'click the screen to roll the reel'}</span>
-          <span>esc back to the room</span>
-        </div>
-      )}
-
       <Panel id={stop.id} />
-
-      {/* keyboard hints */}
-      <div className={`${styles.navHint} ${(framed && !panelHidden) || stop.id === 'work' ? styles.navHintOff : ''}`} aria-hidden="true">
-        <span>
-          <span className={styles.kbd}>scroll</span> walk
-        </span>
-        <span>
-          <span className={styles.kbd}>←</span>
-          <span className={styles.kbd}>→</span> step
-        </span>
-        <span>
-          <span className={styles.kbd}>0</span>–<span className={styles.kbd}>6</span> jump
-        </span>
-        <span>
-          <span className={styles.kbd}>esc</span> overview
-        </span>
-        <span>drag orbit</span>
-      </div>
 
       {/* stop rail */}
       <nav className={styles.nav} aria-label="Studio stops">
         <button type="button" className={styles.navArrow} onClick={() => stepStop(-1)} aria-label="Previous stop">
-          ←
+          <ChevronLeft size={18} aria-hidden="true" />
         </button>
-        <ol className={styles.navList} ref={rail}>
-          <TourTrack list={rail} />
+        <ol className={styles.navList}>
           {STOPS.map((s) => (
             <li key={s.id} data-stop={s.id}>
               <button
@@ -408,14 +199,13 @@ export default function StudioHud() {
                 onPointerEnter={() => useStudioUI.getState().setHover(s.id === 'home' ? null : s.id)}
                 onPointerLeave={() => useStudioUI.getState().setHover(null)}
               >
-                <span className={styles.navCode}>{s.code}</span>
-                <span className={styles.navLabel}>{s.title}</span>
+                {s.title}
               </button>
             </li>
           ))}
         </ol>
         <button type="button" className={styles.navArrow} onClick={() => stepStop(1)} aria-label="Next stop">
-          →
+          <ChevronRight size={18} aria-hidden="true" />
         </button>
       </nav>
 
