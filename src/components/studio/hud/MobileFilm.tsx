@@ -1,42 +1,136 @@
 'use client';
 
-import { useEffect, useState } from 'react';
-import { RotateCw, X } from 'lucide-react';
-import { REELS } from '../media';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { ChevronDown, ChevronUp, ExternalLink, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
+import { REELS, type Reel } from '../media';
 import { useMonitor } from '../monitor';
 import { useStudioView } from '../views';
-import { usePhoneFocus } from '../mobileFilm';
+import { setPhoneFocus } from '../mobileFilm';
+import { useVimeoSdk, type VimeoGlobal, type VimeoPlayer } from '../parts/MonitorScreen';
 import styles from './studio.module.css';
 
-export default function MobileFilm() {
-  const [portrait, setPortrait] = useState(false);
-  const [landscape, setLandscape] = useState(false);
+function ActivePlayer({ film, muted, setMuted }: { film: Reel; muted: boolean; setMuted: (value: boolean) => void }) {
+  const mount = useRef<HTMLDivElement>(null);
+  const frame = useRef<HTMLIFrameElement | null>(null);
+  const player = useRef<VimeoPlayer | null>(null);
+  const sdk = useVimeoSdk(true);
+  const [playing, setPlaying] = useState(false);
+  const [hasPlayed, setHasPlayed] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+
   useEffect(() => {
-    const media = window.matchMedia('(orientation: landscape)');
-    const update = () => setLandscape(media.matches);
-    update();
-    media.addEventListener('change', update);
-    return () => media.removeEventListener('change', update);
-  }, []);
-  const track = useMonitor(s => s.track);
-  // Ask for the turn only once the camera has pushed into the phone.
-  const focused = usePhoneFocus(s => s.focused);
-  const film = REELS[track];
+    if (hasPlayed) return;
+    const timeout = window.setTimeout(() => setWaiting(true), 7000);
+    return () => window.clearTimeout(timeout);
+  }, [hasPlayed]);
+
+  useEffect(() => {
+    const node = document.createElement('iframe');
+    node.title = film.name;
+    node.tabIndex = -1;
+    node.allow = 'autoplay; picture-in-picture';
+    node.src = `https://player.vimeo.com/video/${film.id}?autoplay=1&muted=1&loop=1&controls=0&playsinline=1&dnt=1`;
+    if (film.rotate) node.dataset.rotated = 'true';
+    frame.current = node;
+    mount.current?.appendChild(node);
+    return () => { node.remove(); frame.current = null; };
+  }, [film]);
+
+  useEffect(() => {
+    if (!sdk || !frame.current) return;
+    const { Vimeo } = window as unknown as { Vimeo: VimeoGlobal };
+    const instance = new Vimeo.Player(frame.current);
+    player.current = instance;
+    instance.on('play', () => { setPlaying(true); setHasPlayed(true); });
+    instance.on('pause', () => setPlaying(false));
+    // Cover the case where playback began before player.js finished loading.
+    instance.play().then(() => { setPlaying(true); setHasPlayed(true); }).catch(() => {});
+    return () => { player.current = null; void instance.destroy().catch(() => {}); };
+  }, [sdk]);
+
+  useEffect(() => {
+    void player.current?.setMuted(muted).catch(() => {});
+  }, [muted, sdk]);
+
+  const togglePlaying = () => {
+    const instance = player.current;
+    if (!instance) return;
+    void (playing ? instance.pause() : instance.play()).catch(() => {});
+  };
+  const PlaybackIcon = playing ? Pause : Play;
+  const SoundIcon = muted ? VolumeX : Volume2;
+
   return (
     <>
-      {focused && <div className={styles.rotateFilm}>
-        <RotateCw size={20} aria-hidden="true" />
-        <span>Rotate to watch</span>
-        <button type="button" onClick={() => setPortrait(true)}>Watch fullscreen</button>
-      </div>}
-      {(portrait || landscape) && <div className={styles.mobileFilmStage}>
-        <button type="button" aria-label="Close film" onClick={() => {
-          setPortrait(false);
-          if (landscape) useStudioView.getState().setView('hero');
-        }}><X size={22} /></button>
-        <iframe title={film.name} src={`https://player.vimeo.com/video/${film.id}?autoplay=1&playsinline=1&dnt=1`}
-          allow="autoplay; fullscreen; picture-in-picture" allowFullScreen />
-      </div>}
+      <div ref={mount} className={styles.phoneReelPlayer} data-playing={hasPlayed} />
+      {waiting && !hasPlayed && (
+        <a className={styles.phoneReelFallback} href={`https://vimeo.com/${film.id}`} target="_blank" rel="noreferrer">
+          Watch on Vimeo <ExternalLink size={16} />
+        </a>
+      )}
+      <div className={styles.phonePlayback}>
+        <button type="button" aria-label={playing ? 'Pause film' : 'Play film'} onClick={togglePlaying} disabled={!sdk}><PlaybackIcon size={21} /></button>
+        <button type="button" aria-label={muted ? 'Unmute film' : 'Mute film'} onClick={() => {
+          void player.current?.setMuted(!muted).catch(() => {});
+          setMuted(!muted);
+        }} disabled={!sdk}><SoundIcon size={21} /></button>
+        <a href={`https://vimeo.com/${film.id}`} target="_blank" rel="noreferrer" aria-label="Watch on Vimeo"><ExternalLink size={20} /></a>
+      </div>
     </>
+  );
+}
+
+export default function MobileFilm() {
+  const dialog = useRef<HTMLDialogElement>(null);
+  const list = useRef<HTMLDivElement>(null);
+  const selected = useMonitor(s => s.track);
+  const setTrack = useMonitor(s => s.setTrack);
+  const initialTrack = useRef(selected);
+  const [muted, setMuted] = useState(true);
+
+  useLayoutEffect(() => {
+    dialog.current?.showModal();
+    const rail = list.current;
+    if (rail) rail.scrollTop = initialTrack.current * rail.clientHeight;
+  }, []);
+
+  function close() {
+    setPhoneFocus(false);
+    useStudioView.getState().setView('hero');
+  }
+
+  function scrollTo(index: number) {
+    const rail = list.current;
+    if (rail) rail.scrollTo({ top: index * rail.clientHeight, behavior: 'smooth' });
+  }
+
+  return (
+    <dialog ref={dialog} className={styles.phoneFeed} aria-label="Studio films" onCancel={event => { event.preventDefault(); close(); }}>
+      <div className={styles.phoneFeedHeader}>
+        <span>STUDIO / FILMS</span>
+        <button autoFocus type="button" aria-label="Return to room" onClick={close}><X size={23} /></button>
+      </div>
+      <div ref={list} className={styles.phoneFeedList} tabIndex={0} aria-label="Swipe to browse films"
+        onScroll={event => {
+          const rail = event.currentTarget;
+          const index = Math.max(0, Math.min(REELS.length - 1, Math.round(rail.scrollTop / rail.clientHeight)));
+          if (index !== selected) setTrack(index);
+        }}>
+        {REELS.map((film, index) => (
+          <article key={film.id} className={styles.phoneReel} aria-label={film.name}>
+            <img src={index === 0 ? film.poster : `/studio/reel/${film.id}.webp`} alt="" loading={index === selected ? 'eager' : 'lazy'} />
+            {selected === index && <ActivePlayer film={film} muted={muted} setMuted={setMuted} />}
+            <div className={styles.phoneReelCredit}>
+              <span>{film.client} · {index + 1}/{REELS.length}</span>
+              <h2>{film.name}</h2>
+            </div>
+          </article>
+        ))}
+      </div>
+      <div className={styles.phoneFeedNav}>
+        <button type="button" aria-label="Previous film" disabled={selected === 0} onClick={() => scrollTo(selected - 1)}><ChevronUp size={22} /></button>
+        <button type="button" aria-label="Next film" disabled={selected === REELS.length - 1} onClick={() => scrollTo(selected + 1)}><ChevronDown size={22} /></button>
+      </div>
+    </dialog>
   );
 }

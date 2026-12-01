@@ -32,7 +32,7 @@ import { useStudioUI } from '../stops';
 
 type VimeoEvent = { seconds?: number; duration?: number; percent?: number; volume?: number };
 
-type VimeoPlayer = {
+export type VimeoPlayer = {
   play(): Promise<void>;
   pause(): Promise<void>;
   getDuration(): Promise<number>;
@@ -44,12 +44,12 @@ type VimeoPlayer = {
   destroy(): Promise<void>;
 };
 
-type VimeoGlobal = { Player: new (el: HTMLIFrameElement) => VimeoPlayer };
+export type VimeoGlobal = { Player: new (el: HTMLIFrameElement) => VimeoPlayer };
 
 const SDK = 'https://player.vimeo.com/api/player.js';
 
 /** Loads player.js once per document and reports when the global is live. */
-function useVimeoSdk(active: boolean) {
+export function useVimeoSdk(active: boolean) {
   const [ready, setReady] = useState(false);
 
   useEffect(() => {

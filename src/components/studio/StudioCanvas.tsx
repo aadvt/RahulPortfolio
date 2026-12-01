@@ -3,14 +3,15 @@
 import * as THREE from 'three';
 import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { AdaptiveDpr, PerformanceMonitor } from '@react-three/drei';
+import { PerformanceMonitor } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
 import StudioScene from './StudioScene';
-import CameraRig from './CameraRig';
+import CameraRig, { cameraBusy } from './CameraRig';
 import Hotspots from './Hotspots';
 import FocusLight from './FocusLight';
 import { VIEWS } from './views';
 import { useStudioUI } from './stops';
+import { useMobileFilm, usePhoneFocus } from './mobileFilm';
 import { applyLightmaps, useLightmaps } from './bake/lightmaps';
 import AmbienceRig from './AmbienceRig';
 
@@ -48,7 +49,10 @@ function ReadySignal() {
  */
 function PauseWhenCovered() {
   const setFrameloop = useThree((s) => s.setFrameloop);
-  const covered = useStudioUI((s) => s.listOpen);
+  const indexOpen = useStudioUI((s) => s.listOpen);
+  const mobileFilm = useMobileFilm();
+  const phoneFocused = usePhoneFocus((s) => s.focused);
+  const covered = indexOpen || (mobileFilm && phoneFocused);
   useEffect(() => {
     if (!covered) {
       setFrameloop('always');
@@ -73,32 +77,69 @@ function ApplyLightmaps() {
   return null;
 }
 
-/** Phones and tablets: no MSAA, a lower pixel-ratio ceiling. */
+/** Phones and tablets: no post-processing; the browser multisamples instead. */
 const coarse = () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse)').matches;
 
-/**
- * Never render above the screen's own density, and cap it even on retina: the
- * grain overlay and the bloom soften everything past ~1.5x anyway, and on an
- * integrated GPU a 2.5K buffer was the difference between 3 fps and 6.
- * Phones get a little more: their screens are small and dense, and at 1.25x
- * the upscale to a 3x display stair-stepped every edge.
- */
-const ceiling = (lite: boolean) =>
-  Math.max(1, Math.min(typeof window === 'undefined' ? 1 : window.devicePixelRatio, lite ? 1.75 : 1.5));
+const screenDpr = () => (typeof window === 'undefined' ? 1 : window.devicePixelRatio);
 
-/** Lowest pixel ratio the frame-rate monitor may drop to. */
-const FLOOR = 0.75;
+/**
+ * Pixel ratio that puts about a 1080p frame (1920 x 1080 pixels) on screen,
+ * whatever the window size, without going over the screen's own density.
+ * Never below 1: rendering under one pixel per CSS pixel and stretching it up
+ * is what makes edges look blocky.
+ */
+const FULL_HD = 1920 * 1080;
+const still = () => {
+  if (typeof window === 'undefined') return 1;
+  const fit = Math.sqrt(FULL_HD / (window.innerWidth * window.innerHeight));
+  return Math.max(1, Math.min(screenDpr(), 2, fit));
+};
+
+/** Starting pixel ratio while the camera travels: the same 1080p target. */
+const ceiling = () => still();
+
+/**
+ * Lowest pixel ratio the frame-rate monitor may drop to mid-flight. Held at 1
+ * so the image is never upscaled, only short of the 1080p target.
+ */
+const FLOOR = 1;
+
+/**
+ * Renders at the 1080p target while the camera is at rest and at the
+ * frame-rate-managed `moving` ratio while it travels. Going sharp waits out a
+ * short beat so a quick pause mid-scroll doesn't flip the buffer back and forth.
+ */
+function Resolution({ moving }: { moving: number }) {
+  const setDpr = useThree((s) => s.setDpr);
+  const current = useRef(0);
+  const restedAt = useRef(0);
+  useFrame(() => {
+    const now = performance.now();
+    let want = moving;
+    if (cameraBusy()) restedAt.current = 0;
+    else {
+      restedAt.current ||= now;
+      if (now - restedAt.current > 250) want = still();
+    }
+    if (want !== current.current) {
+      current.current = want;
+      setDpr(want);
+    }
+  });
+  return null;
+}
 
 export default function StudioCanvas() {
   const [lite] = useState(coarse);
-  const [dpr, setDpr] = useState<number>(() => ceiling(lite));
+  const [dpr, setDpr] = useState<number>(ceiling);
 
   return (
     <Canvas
       shadows
-      dpr={dpr}
+      dpr={still()}
       camera={{ position: VIEWS.hero.position, fov: VIEWS.hero.fov, near: 0.05, far: 120 }}
-      gl={{ antialias: false, powerPreference: 'high-performance', stencil: false }}
+      gl={{ antialias: lite, // phones have no composer, so let the browser multisample
+         powerPreference: 'high-performance', stencil: false }}
       onCreated={({ gl, scene, camera }) => {
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.15;
@@ -113,18 +154,16 @@ export default function StudioCanvas() {
       }}
       style={{ width: '100%', height: '100%', touchAction: 'none' }}
     >
-      {/* Step resolution down if the frame rate can't hold — on an integrated
-          GPU the room is fill-rate bound, and under the grain and bloom a
-          0.75x buffer reads as film, not as blur. */}
+      {/* Step the in-motion resolution down if the frame rate can't hold. */}
       <PerformanceMonitor
         onDecline={() => setDpr((d) => Math.max(FLOOR, d - 0.25))}
-        onIncline={() => setDpr((d) => Math.min(ceiling(lite), d + 0.25))}
+        onIncline={() => setDpr((d) => Math.min(ceiling(), d + 0.25))}
         flipflops={3}
         onFallback={() => setDpr(FLOOR)}
       />
       <PauseWhenCovered />
       <CameraRig />
-      <AdaptiveDpr pixelated={false} />
+      <Resolution moving={dpr} />
       <FocusLight />
       <AmbienceRig />
       <Suspense fallback={null}>

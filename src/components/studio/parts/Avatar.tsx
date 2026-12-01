@@ -28,9 +28,6 @@ import { Html, useGLTF } from '@react-three/drei';
 import { AVATAR } from '../spec';
 import { STOP_BY_ID, stopForView, useStudioUI, type StopId } from '../stops';
 import { useStudioView } from '../views';
-import { BED_SEAT, PHONE_POSITION, PHONE_TILT, useMobileFilm } from '../mobileFilm';
-import { REELS } from '../media';
-import { useMonitor } from '../monitor';
 import { useAmbience } from '../ambience';
 import { toy, prefersReducedMotion } from '../interact';
 import { sfx } from '../sound';
@@ -51,8 +48,6 @@ const BONES = [
   'UpperArm.R',
   'LowerArm.R',
   'Hand.R',
-  'UpperLeg.L', 'LowerLeg.L', 'Foot.L',
-  'UpperLeg.R', 'LowerLeg.R', 'Foot.R',
 ] as const;
 type BoneName = (typeof BONES)[number];
 
@@ -98,46 +93,6 @@ function aim(bone: THREE.Bone, child: THREE.Object3D, dir: THREE.Vector3, w = 1)
   rotateWorld(bone, _dq);
 }
 
-const grip = {
-  shoulder: new THREE.Vector3(),
-  elbow: new THREE.Vector3(),
-  wrist: new THREE.Vector3(),
-  reach: new THREE.Vector3(),
-  bend: new THREE.Vector3(),
-  fingers: new THREE.Vector3(),
-  handAxis: new THREE.Vector3(),
-  handRotation: new THREE.Quaternion(),
-};
-
-/** Place the wrist at the phone and keep the elbow bent down and outward. */
-function holdPhone(upper: THREE.Bone, lower: THREE.Bone, hand: THREE.Bone, phone: THREE.Group, side: number, weight: number) {
-  const { shoulder, elbow, wrist, reach, bend, fingers, handAxis, handRotation } = grip;
-  upper.getWorldPosition(shoulder);
-  lower.getWorldPosition(elbow);
-  hand.getWorldPosition(wrist);
-  const upperLength = shoulder.distanceTo(elbow);
-  const lowerLength = elbow.distanceTo(wrist);
-
-  phone.localToWorld(wrist.set(-side * 0.135, -0.032, -0.016));
-  reach.copy(wrist).sub(shoulder);
-  const distance = THREE.MathUtils.clamp(reach.length(), Math.abs(upperLength - lowerLength) + 0.001, upperLength + lowerLength - 0.001);
-  reach.normalize();
-
-  // The elbow is on the circle where the shoulder and wrist reach spheres meet.
-  const along = (upperLength ** 2 + distance ** 2 - lowerLength ** 2) / (2 * distance);
-  bend.set(side * 0.45, -1, -0.15);
-  bend.addScaledVector(reach, -bend.dot(reach)).normalize();
-  elbow.copy(reach).multiplyScalar(along).addScaledVector(bend, Math.sqrt(Math.max(0, upperLength ** 2 - along ** 2)));
-  aim(upper, lower, bend.copy(elbow).normalize(), weight);
-  aim(lower, hand, reach.multiplyScalar(distance).sub(elbow).normalize(), weight);
-
-  phone.localToWorld(fingers.set(-side * 0.053, 0.002, -0.004));
-  hand.getWorldPosition(wrist);
-  fingers.sub(wrist).normalize();
-  handAxis.set(0, 1, 0).applyQuaternion(hand.getWorldQuaternion(handRotation));
-  const rotation = _dq.setFromUnitVectors(handAxis, fingers);
-  rotateWorld(hand, handRotation.identity().slerp(rotation, weight));
-}
 
 const smooth = (x: number) => x * x * (3 - 2 * x);
 /** Rise over `rise`s, hold, fall over the last `fall`s of `total`. */
@@ -170,11 +125,6 @@ export default function Avatar() {
   const scene = useThree((s) => s.scene);
   const camera = useThree((s) => s.camera);
   const root = useRef<THREE.Group>(null);
-  const openingTime = useRef(0);
-  const phone = useRef<THREE.Group>(null);
-  const mobileFilm = useMobileFilm();
-  const track = useMonitor(s => s.track);
-  const watchingPhone = useStudioView(s => s.view === 'monitor') && mobileFilm;
   const blob = useBlobTexture();
   const [hover, setHover] = useState(false);
   const [bubble, setBubble] = useState(false);
@@ -192,8 +142,6 @@ export default function Avatar() {
       metalness: 0,
       specularIntensity: 0.15,
       envMapIntensity: 2.2,
-      emissive: new THREE.Color().setRGB(0.009, 0.008, 0.007),
-      emissiveIntensity: 0,
     });
     model.traverse((o) => {
       const m = o as THREE.SkinnedMesh;
@@ -302,18 +250,6 @@ export default function Avatar() {
 
     /* where to look: at you from the overview, at the object at a stop */
     const stop = stopForView(useStudioView.getState().view);
-    const bedside = mobileFilm && (stop === 'work' || stop === 'home');
-    if (bedside && landed) openingTime.current = Math.min(2.3, openingTime.current + dt * (stop === 'work' ? 1.75 : 1));
-    if (bedside && stop === 'work' && !landed) openingTime.current = 2.3;
-    material.emissiveIntensity = bedside ? 1 : 0;
-    const sit = bedside ? (still ? 1 : THREE.MathUtils.smoothstep(openingTime.current, 0.55, 2.3)) : 0;
-    const knee = sit * 1.5;
-    g.position.set(
-      bedside ? BED_SEAT.x : AVATAR.x,
-      bedside ? -BED_SEAT.drop * (1 - Math.cos(knee)) / (1 - Math.cos(1.5)) : 0,
-      bedside ? BED_SEAT.z + 0.4 * (1 - Math.sin(knee) / Math.sin(1.5)) : AVATAR.z,
-    );
-    if (phone.current) phone.current.visible = bedside && sit > 0.9;
     const target = stop === 'home' || hover ? camera.position : tmp.v.set(...STOP_BY_ID[stop].anchor);
 
     bones.Head.getWorldPosition(tmp.head);
@@ -326,7 +262,7 @@ export default function Avatar() {
     L.yaw += (THREE.MathUtils.clamp(yaw - L.body, -1.0, 1.0) - L.yaw) * k;
     L.pitch += (pitch - L.pitch) * k;
 
-    g.rotation.y = bedside ? 0 : AVATAR.face + L.body;
+    g.rotation.y = AVATAR.face + L.body;
     g.updateMatrixWorld(true);
 
     /* rest pose, then layer on top of it */
@@ -338,28 +274,6 @@ export default function Avatar() {
     const right = tmp.right.set(-1, 0, 0).applyQuaternion(tmp.q); // his right is -X
     const local = (x: number, y: number, z: number) => tmp.dir.set(x, y, z).normalize().applyQuaternion(tmp.q);
 
-    if (bedside) {
-      const heldPhone = phone.current;
-      if (heldPhone) {
-        tmp.v.set(...PHONE_POSITION);
-        heldPhone.position.copy(g.worldToLocal(tmp.v));
-        heldPhone.updateMatrixWorld(true);
-      }
-      for (const side of ['L', 'R'] as const) {
-        const sign = side === 'L' ? 1 : -1;
-        aim(bones[`UpperLeg.${side}`], bones[`LowerLeg.${side}`], local(sign * 0.12, -Math.cos(knee), Math.sin(knee)), Math.min(1, sit * 4));
-        aim(bones[`LowerLeg.${side}`], bones[`Foot.${side}`], local(0, -1, 0.06));
-        const upper = bones[`UpperArm.${side}`];
-        const lower = bones[`LowerArm.${side}`];
-        const hand = bones[`Hand.${side}`];
-        aim(upper, lower, local(sign * 0.3, -1, 0.02));
-        aim(lower, hand, local(sign * 0.16, -1, 0.2));
-        const grasp = THREE.MathUtils.smoothstep(sit, 0.35, 0.95);
-        if (heldPhone && grasp > 0) holdPhone(upper, lower, hand, heldPhone, sign, grasp);
-      }
-      turn(bones.Head, right, -0.38 * sit);
-      return;
-    }
 
     // weight shift and breathing
     const idle = still ? 0 : 1;
@@ -413,22 +327,6 @@ export default function Avatar() {
   return (
     <group ref={root} position={[AVATAR.x, 0, AVATAR.z]} rotation={[0, AVATAR.face, 0]} userData={{ noBake: true }}>
       <primitive object={model} scale={AVATAR.scale} />
-      {/* Held sideways in both hands, screen tipped back toward his face. */}
-      <group ref={phone} visible={false} rotation={[PHONE_TILT, Math.PI, 0]}>
-        <mesh><boxGeometry args={[0.16, 0.078, 0.012]} /><meshStandardMaterial color="#252526" /></mesh>
-        <mesh position={[0, 0, 0.007]}><planeGeometry args={[0.148, 0.066]} /><meshBasicMaterial color="#10100f" /></mesh>
-        {watchingPhone && <Html transform center distanceFactor={1} position={[0, 0, 0.008]} scale={0.35} zIndexRange={[12, 11]} style={{ pointerEvents: 'none' }}>
-          <div style={{ position: 'relative', width: 168, height: 75, overflow: 'hidden', borderRadius: 4, background: '#10100f' }}>
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={REELS[track].poster} alt="" style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover' }} />
-            {/* Rendered at 4x and scaled down so it stays sharp at full zoom. */}
-            <iframe key={REELS[track].id} title={REELS[track].name} tabIndex={-1} aria-hidden="true"
-              src={`https://player.vimeo.com/video/${REELS[track].id}?background=1&autoplay=1&loop=1&muted=1&dnt=1`}
-              allow="autoplay"
-              style={{ position: 'absolute', left: 0, top: -39 * 0.25, width: 672, height: 378, border: 0, transform: 'scale(0.25)', transformOrigin: '0 0' }} />
-          </div>
-        </Html>}
-      </group>
       {/* contact shadow */}
       <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.004, 0.02]} renderOrder={1}>
         <planeGeometry args={[0.95, 0.75]} />

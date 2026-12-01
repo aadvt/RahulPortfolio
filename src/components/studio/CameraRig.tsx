@@ -29,28 +29,25 @@ import gsap from 'gsap';
 import { VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
 import { TOUR, LAST, WORK_STOP, REEL_STOP, REEL_CAMERA_HOLD, stopIndex, bindTourInput } from './tour';
-import { BED_SEAT, SHOULDER_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
-
-const mobileOverview: View = {
-  ...VIEWS.hero,
-  target: [BED_SEAT.x - 0.15, 0.91, 0.05],
-};
+import { DESK_PHONE_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
 function tourView(view: keyof typeof VIEWS) {
-  if (usesMobileFilm()) {
-    if (view === 'monitor') return SCREEN_VIEW;
-    if (view === 'hero') return mobileOverview;
-  }
-  return VIEWS[view];
+  return view === 'monitor' && usesMobileFilm() ? SCREEN_VIEW : VIEWS[view];
 }
 import { panelInset } from './hud/layout';
 
-const PHONE_SHOULDER_START = 0.48;
-const PHONE_SHOULDER_END = 0.74;
-const PHONE_SHOULDER_SECONDS = 1.3;
+const PHONE_APPROACH = 0.48;
 
 type Controls = React.ComponentRef<typeof OrbitControls>;
+
+/**
+ * Whether the camera is travelling (a flight, a scroll scrub, an orbit drag
+ * and its damping tail). The canvas renders at full resolution only while it
+ * is still, and drops resolution to keep the frame rate up while it moves.
+ */
+const motion = { busy: false, dragging: false, until: 0 };
+export const cameraBusy = () => motion.busy;
 
 const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -92,17 +89,15 @@ function poseAt(p: number, aspect: number, out: { pos: THREE.Vector3; target: TH
   // A little dwell at each stop when scrolling straight past it.
   const k = f - (Math.sin(2 * Math.PI * f) / (2 * Math.PI)) * 0.6;
 
-  // Into or out of the phone: go via the over-the-shoulder shot, with a beat
-  // there before the push into the screen (the same path a click flies).
+  // Go via the desk so the phone is visible before the close-up.
   if (b === SCREEN_VIEW || a === SCREEN_VIEW) {
     const into = b === SCREEN_VIEW;
     const ease = (x: number) => x * x * (3 - 2 * x);
-    const split = into ? PHONE_SHOULDER_START : 0.4;
-    const resume = into ? PHONE_SHOULDER_END : split;
+    const split = into ? PHONE_APPROACH : 1 - PHONE_APPROACH;
     const travel = into ? f : k;
     const [from, to, kk] = travel < split
-      ? [a, SHOULDER_VIEW, ease(travel / split)]
-      : [SHOULDER_VIEW, b, ease(Math.max(0, travel - resume) / (1 - resume))];
+      ? [a, DESK_PHONE_VIEW, ease(travel / split)]
+      : [DESK_PHONE_VIEW, b, ease((travel - split) / (1 - split))];
     const long = into ? from === a : to === b;
     blend(from, to, kk, long ? liftFor(from, to) : 0, aspect, out);
     return out;
@@ -131,7 +126,6 @@ export default function CameraRig() {
 
   const tween = useRef<gsap.core.Tween | null>(null);
   const flying = useRef(false);
-  const shoulderTime = useRef(0);
   const introDone = useRef(false);
   const lastInput = useRef(0);
   const sway = useRef<{ base: THREE.Vector3; phase: number; amp: number } | null>(null);
@@ -220,26 +214,30 @@ export default function CameraRig() {
   };
 
   /**
-   * Fly to a named view. On phones, Work is two moves: in behind Rahul's
-   * shoulder, a beat, then a push into the phone screen in his hands.
+   * Fly to a named view. On mobile, Work approaches the desk before the
+   * phone lifts toward the camera.
    */
   const flyView = (id: keyof typeof VIEWS, opts: Parameters<typeof fly>[1] = {}) => {
     setPhoneFocus(false);
     const v = tourView(id);
     const travel = () => {
       if (v !== SCREEN_VIEW) return fly(v, opts);
-      fly(SHOULDER_VIEW, {
+      fly(DESK_PHONE_VIEW, {
         ...opts,
-        onDone: () => fly(SCREEN_VIEW, {
-          duration: 2,
-          delay: PHONE_SHOULDER_SECONDS,
-          ease: 'power2.inOut',
-          lift: 0,
-          onDone: () => {
-            setPhoneFocus(true);
-            opts.onDone?.();
-          },
-        }),
+        onDone: () => {
+          TOUR.p = WORK_STOP - 1 + PHONE_APPROACH;
+          fly(SCREEN_VIEW, {
+            duration: 1.25,
+            delay: 0.25,
+            ease: 'power2.inOut',
+            lift: 0,
+            onProgress: (k) => { TOUR.p = WORK_STOP - 1 + THREE.MathUtils.lerp(PHONE_APPROACH, 1, k); },
+            onDone: () => {
+              setPhoneFocus(true);
+              opts.onDone?.();
+            },
+          });
+        },
       });
     };
     if (id === 'archive') {
@@ -350,6 +348,8 @@ export default function CameraRig() {
     const c = controls.current;
     if (!c) return;
     const now = performance.now() / 1000;
+    if (flying.current || TOUR.moving || motion.dragging) motion.until = now + 0.3;
+    motion.busy = now < motion.until;
     const currentView = useStudioView.getState().view;
     const ui = useStudioUI.getState();
 
@@ -366,16 +366,7 @@ export default function CameraRig() {
           fov: cam.fov - base.fov,
         };
       }
-      const next = TOUR.p + (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
-      const shoulder = WORK_STOP - 1 + PHONE_SHOULDER_START;
-      const enteredPhone = usesMobileFilm() && TOUR.p < WORK_STOP && TOUR.target >= shoulder;
-      if (enteredPhone && next >= shoulder && shoulderTime.current < PHONE_SHOULDER_SECONDS) {
-        if (TOUR.p >= shoulder) shoulderTime.current += Math.min(dt, 0.1);
-        TOUR.p = shoulder;
-      } else {
-        TOUR.p = next;
-        if (TOUR.p < shoulder || TOUR.p >= WORK_STOP) shoulderTime.current = 0;
-      }
+      TOUR.p += (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
       if (Math.abs(TOUR.target - TOUR.p) < 0.002 && Number.isInteger(TOUR.target)) {
         TOUR.p = TOUR.target;
         TOUR.moving = false;
@@ -393,8 +384,7 @@ export default function CameraRig() {
       lastInput.current = now;
 
       const atReel = TOUR.p >= REEL_STOP && TOUR.p <= REEL_STOP + REEL_CAMERA_HOLD;
-      const atPhone = usesMobileFilm() && TOUR.p >= shoulder && TOUR.p < WORK_STOP;
-      const near = STOPS[atReel ? REEL_STOP : atPhone ? WORK_STOP : Math.round(TOUR.p)].view;
+      const near = STOPS[atReel ? REEL_STOP : Math.round(TOUR.p)].view;
       if (near !== currentView) {
         tourSet.current = near;
         useStudioView.getState().setView(near);
@@ -481,6 +471,12 @@ export default function CameraRig() {
       onStart={() => {
         lastInput.current = performance.now() / 1000;
         sway.current = null;
+        motion.dragging = true;
+      }}
+      onEnd={() => {
+        motion.dragging = false;
+        // Damping keeps the camera gliding for a moment after release.
+        motion.until = performance.now() / 1000 + 0.8;
       }}
     />
   );

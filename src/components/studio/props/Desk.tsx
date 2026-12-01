@@ -14,6 +14,8 @@ import { mat, plain, glow, Panel, Slab, Cyl, Ball, Halo } from '../kit';
 import { M, Mug, Plant } from './common';
 import { towerGlowTexture } from '../textures';
 import MonitorScreen from '../parts/MonitorScreen';
+import DeskPhone from './DeskPhone';
+import { useMobileFilm } from '../mobileFilm';
 import { Live } from '../bake/Live';
 
 const W = D.x1 - D.x0;
@@ -240,6 +242,7 @@ function Tower() {
 /* ------------------------------------------------------------------ */
 
 export default function Desk() {
+  const mobileFilm = useMobileFilm();
   const top = mat('walnut', { repeat: [W / 0.8, D.depth / 0.8], normalScale: 0.8 });
   const edge = mat('walnut', { repeat: [W / 0.8, 0.1], tint: '#c9b6a4', normalScale: 0.6 });
   const drawerFace = mat('walnut', { repeat: [0.8, 0.3], tint: '#a99384', normalScale: 0.7 });
@@ -332,12 +335,12 @@ export default function Desk() {
 
       {/* mug, phone, notebook, plant */}
       <Mug position={[D.x0 + 0.66, TOP, ZC + 0.19]} />
-      <group position={[D.x1 - 0.24, TOP + 0.006, ZC + 0.1]} rotation={[0, -0.35, 0]}>
+      {mobileFilm ? <DeskPhone /> : <group position={[D.x1 - 0.24, TOP + 0.006, ZC + 0.1]} rotation={[0, -0.35, 0]}>
         <Panel size={[0.072, 0.008, 0.148]} material={M.blackMatte} radius={0.008} />
         <mesh position={[0, 0.005, 0]} rotation={[-Math.PI / 2, 0, 0]} material={glow('#3f6fd8', 0.7, 'device')}>
           <planeGeometry args={[0.062, 0.134]} />
         </mesh>
-      </group>
+      </group>}
       <group position={[D.x0 + 0.9, TOP + 0.008, ZC + 0.2]} rotation={[0, 0.12, 0]}>
         <Panel size={[0.18, 0.014, 0.24]} material={M.paper} radius={0.004} />
         <Panel size={[0.19, 0.008, 0.25]} position={[0, -0.008, 0]} material={plain('#2a2622', 0.85)} radius={0.004} />

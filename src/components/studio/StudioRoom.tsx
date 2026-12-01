@@ -22,7 +22,7 @@ import IndexView from './hud/IndexView';
 import Loader from './hud/Loader';
 import Lightbox from './hud/Lightbox';
 import MobileFilm from './hud/MobileFilm';
-import { useMobileFilm } from './mobileFilm';
+import { useMobileFilm, usePhoneFocus } from './mobileFilm';
 import { panelWidth, sheetHeight } from './hud/layout';
 import styles from './hud/studio.module.css';
 
@@ -55,6 +55,7 @@ function hasWebGL() {
 export default function StudioRoom() {
   const view = useStudioView((s) => s.view);
   const mobileFilm = useMobileFilm();
+  const phoneFocused = usePhoneFocus((s) => s.focused);
   const landed = useStudioUI((s) => s.landed);
   const listOpen = useStudioUI((s) => s.listOpen);
   const setView = useStudioView((s) => s.setView);
@@ -172,7 +173,7 @@ export default function StudioRoom() {
       <div className={styles.grain} aria-hidden="true" />
 
       <StudioHud />
-      {mobileFilm && landed && !listOpen && view === 'monitor' && <MobileFilm />}
+      {mobileFilm && phoneFocused && landed && !listOpen && view === 'monitor' && <MobileFilm />}
       <IndexView />
       <Lightbox />
       <Loader />

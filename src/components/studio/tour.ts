@@ -17,7 +17,7 @@ import { STOPS, useStudioUI, stopForView } from './stops';
 import { useStudioView } from './views';
 import { useLightbox } from './hud/Lightbox';
 import { prefersReducedMotion } from './interact';
-import { usesMobileFilm } from './mobileFilm';
+import { usePhoneFocus, usesMobileFilm } from './mobileFilm';
 
 export const LAST = STOPS.length - 1;
 export const WORK_STOP = STOPS.findIndex((stop) => stop.id === 'work');
@@ -53,7 +53,8 @@ let lastStep = 0;
 
 function enabled() {
   const ui = useStudioUI.getState();
-  return ui.landed && !ui.listOpen && useLightbox.getState().index === null && !TOUR.flying && stopIndex() >= 0;
+  const inPhoneFeed = usesMobileFilm() && usePhoneFocus.getState().focused;
+  return ui.landed && !ui.listOpen && !inPhoneFeed && useLightbox.getState().index === null && !TOUR.flying && stopIndex() >= 0;
 }
 
 function settle() {
