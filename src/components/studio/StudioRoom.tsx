@@ -10,7 +10,7 @@
  */
 
 import dynamic from 'next/dynamic';
-import { Component, useEffect, useState, type CSSProperties, type ReactNode } from 'react';
+import { Component, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { useStudioView } from './views';
 import { loadLightmaps, useLightmaps } from './bake/lightmaps';
 import { startClock, useAmbience } from './ambience';
@@ -22,6 +22,7 @@ import IndexView from './hud/IndexView';
 import Loader from './hud/Loader';
 import Lightbox from './hud/Lightbox';
 import MobileFilm from './hud/MobileFilm';
+import PhoneNotes from './hud/PhoneNotes';
 import { useMobileFilm, usePhoneFocus } from './mobileFilm';
 import { panelWidth, sheetHeight } from './hud/layout';
 import styles from './hud/studio.module.css';
@@ -56,6 +57,7 @@ export default function StudioRoom() {
   const view = useStudioView((s) => s.view);
   const mobileFilm = useMobileFilm();
   const phoneFocused = usePhoneFocus((s) => s.focused);
+  const messageAnchor = useRef<HTMLElement>(null);
   const landed = useStudioUI((s) => s.landed);
   const listOpen = useStudioUI((s) => s.listOpen);
   const setView = useStudioView((s) => s.setView);
@@ -159,6 +161,7 @@ export default function StudioRoom() {
   const vars = {
     '--panel-w': `${panelWidth(size.w)}px`,
     '--sheet-h': `${sheetHeight(size.h)}px`,
+    '--stop-count': STOPS.length,
   } as CSSProperties;
 
   return (
@@ -166,13 +169,14 @@ export default function StudioRoom() {
       <div className={styles.canvas} aria-hidden="true">
         {gl && mount && !failed && (lighting === 'baked' || lighting === 'realtime') && (
           <CanvasBoundary>
-            <StudioCanvas />
+            <StudioCanvas messageAnchor={messageAnchor} />
           </CanvasBoundary>
         )}
       </div>
       <div className={styles.grain} aria-hidden="true" />
 
       <StudioHud />
+      {landed && !failed && !listOpen && view === 'notes' && <PhoneNotes anchor={messageAnchor} />}
       {mobileFilm && phoneFocused && landed && !listOpen && view === 'monitor' && <MobileFilm />}
       <IndexView />
       <Lightbox />

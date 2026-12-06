@@ -26,23 +26,16 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
-import { VIEWS, useStudioView, type View } from './views';
+import { MOBILE_NOTES_VIEW, VIEWS, useStudioView, type View } from './views';
 import { STOPS, useStudioUI, stopForView } from './stops';
 import { TOUR, LAST, WORK_STOP, stopIndex, bindTourInput } from './tour';
 import { DESK_PHONE_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
-import { AVATAR } from './spec';
-
-const mobileOverview: View = {
-  ...VIEWS.hero,
-  target: [AVATAR.x, 0.95 * AVATAR.scale, AVATAR.z],
-  fov: 25,
-};
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
 function tourView(view: keyof typeof VIEWS) {
   if (usesMobileFilm()) {
-    if (view === 'hero') return mobileOverview;
     if (view === 'monitor') return SCREEN_VIEW;
+    if (view === 'notes') return MOBILE_NOTES_VIEW;
   }
   return VIEWS[view];
 }
@@ -274,7 +267,7 @@ export default function CameraRig() {
     if (!ready || introDone.current) return;
     introDone.current = true;
     flyView(useStudioView.getState().view, {
-      duration: 2.9,
+      duration: 1.65,
       ease: 'power4.out',
       lift: 0,
       onDone: () => useStudioUI.getState().setLanded(),

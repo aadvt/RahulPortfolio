@@ -13,16 +13,17 @@
 import { useEffect, useRef, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, STOP_BY_ID, goToStop, useStudioUI, useStop, type StopId } from '../stops';
-import { WorkContent, AboutContent, ArchiveContent, ServicesContent, ContactContent } from './Content';
+import { WorkContent, AboutContent, ArchiveContent, ServicesContent, FeedbackContent, ContactContent } from './Content';
 
 /** Room left above a section after a jump, clear of the fixed close button. */
 const JUMP_OFFSET = 84;
 
 const SECTIONS: { id: StopId; render: () => React.ReactNode }[] = [
-  { id: 'work', render: () => <WorkContent inIndex /> },
   { id: 'about', render: () => <AboutContent /> },
+  { id: 'work', render: () => <WorkContent inIndex /> },
   { id: 'archive', render: () => <ArchiveContent /> },
   { id: 'rack', render: () => <ServicesContent /> },
+  { id: 'feedback', render: () => <FeedbackContent /> },
   { id: 'contact', render: () => <ContactContent /> },
 ];
 
@@ -32,12 +33,12 @@ export default function IndexView() {
   const setOpen = useStudioUI((s) => s.setListOpen);
   const here = useStop();
   const main = useRef<HTMLDivElement>(null);
-  const [seen, setSeen] = useState<StopId>('work');
+  const [seen, setSeen] = useState<StopId>('about');
 
   // Opening the index lands on whatever you were looking at in the room.
   useEffect(() => {
     if (!open) return;
-    const id = here.id === 'home' ? 'work' : here.id;
+    const id = here.id === 'home' ? 'about' : here.id;
     const el = main.current?.querySelector<HTMLElement>(`[data-section="${id}"]`);
     if (el && main.current) main.current.scrollTo({ top: el.offsetTop - JUMP_OFFSET });
     setSeen(id);
@@ -50,7 +51,7 @@ export default function IndexView() {
     if (!root || !open) return;
     const onScroll = () => {
       const line = root.scrollTop + JUMP_OFFSET + 8;
-      let current: StopId = 'work';
+      let current: StopId = 'about';
       root.querySelectorAll<HTMLElement>('[data-section]').forEach((el) => {
         if (el.offsetTop <= line) current = el.dataset.section as StopId;
       });

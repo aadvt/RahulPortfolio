@@ -2,9 +2,9 @@
 
 import Link from 'next/link';
 import { ChevronLeft, ChevronRight, Lightbulb, LightbulbOff, Volume2, VolumeX, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
-import { STOPS, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
+import { STOPS, STOP_BY_ID, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
 import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
 import { CONTENT } from './Content';
@@ -46,60 +46,26 @@ function RoomControls() {
   );
 }
 
-/**
- * The panel wipes shut, swaps its content while closed, then wipes open on
- * the new stop — so content never visibly jumps from one stop to the next.
- */
 function Panel({ id }: { id: StopId }) {
   const hidden = useStudioUI((s) => s.panelHidden);
   const setHidden = useStudioUI((s) => s.setPanelHidden);
-  const [shown, setShown] = useState<StopId>(id);
-  const [open, setOpen] = useState(PANEL_STOPS.includes(id));
-  const body = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (id === shown) {
-      setOpen(PANEL_STOPS.includes(id));
-      return;
-    }
-    setOpen(false);
-    const t = window.setTimeout(() => {
-      setShown(id);
-      setOpen(PANEL_STOPS.includes(id));
-      body.current?.scrollTo({ top: 0 });
-    }, 480);
-    return () => window.clearTimeout(t);
-  }, [id, shown]);
-
-  const stop = STOPS.find((s) => s.id === shown)!;
-  const render = PANEL_STOPS.includes(shown) ? CONTENT[shown] : undefined;
-  const visible = open && !hidden && !!render;
-
+  const render = PANEL_STOPS.includes(id) ? CONTENT[id] : undefined;
+  if (!render) return null;
+  if (hidden) return (
+    <button type="button" className={`${styles.btn} ${styles.panelTab}`} onClick={() => setHidden(false)}>
+      Show details
+    </button>
+  );
   return (
-    <>
-      <aside
-        className={`${styles.panel} ${visible ? styles.panelOn : ''}`}
-        aria-label={`${stop.title} details`}
-        aria-hidden={!visible}
-        inert={!visible}
-      >
-        <header className={styles.panelHead}>
-          <button type="button" className={styles.panelClose} onClick={() => setHidden(true)}
-            title="Hide details" aria-label="Hide details">
-            <X size={18} aria-hidden="true" />
-          </button>
-        </header>
-        <div className={styles.panelBody} ref={body} key={shown}>
-          {render?.()}
-        </div>
-      </aside>
-
-      {open && hidden && render && (
-        <button type="button" className={`${styles.btn} ${styles.panelTab}`} onClick={() => setHidden(false)}>
-          Show details
+    <aside className={styles.panel} aria-label={`${STOP_BY_ID[id].title} details`}>
+      <header className={styles.panelHead}>
+        <button type="button" className={styles.panelClose} onClick={() => setHidden(true)}
+          title="Hide details" aria-label="Hide details">
+          <X size={18} aria-hidden="true" />
         </button>
-      )}
-    </>
+      </header>
+      <div className={styles.panelBody}>{render()}</div>
+    </aside>
   );
 }
 
@@ -181,7 +147,7 @@ export default function StudioHud() {
         </div>
       </div>
 
-      <Panel id={stop.id} />
+      <Panel key={stop.id} id={stop.id} />
 
       {/* stop rail */}
       <nav className={styles.nav} aria-label="Studio stops">

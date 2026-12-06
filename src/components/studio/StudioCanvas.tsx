@@ -1,7 +1,7 @@
 'use client';
 
 import * as THREE from 'three';
-import { Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { Suspense, useEffect, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { PerformanceMonitor } from '@react-three/drei';
 import { EffectComposer, Bloom, Vignette } from '@react-three/postprocessing';
@@ -14,6 +14,7 @@ import { useStudioUI } from './stops';
 import { useMobileFilm, usePhoneFocus } from './mobileFilm';
 import { applyLightmaps, useLightmaps } from './bake/lightmaps';
 import AmbienceRig from './AmbienceRig';
+import PhoneNotesAnchor from './PhoneNotesAnchor';
 
 /**
  * Mounted inside the same Suspense boundary as the room, so it only starts
@@ -129,7 +130,7 @@ function Resolution({ moving }: { moving: number }) {
   return null;
 }
 
-export default function StudioCanvas() {
+export default function StudioCanvas({ messageAnchor }: { messageAnchor: RefObject<HTMLElement | null> }) {
   const [lite] = useState(coarse);
   const [dpr, setDpr] = useState<number>(ceiling);
 
@@ -163,6 +164,7 @@ export default function StudioCanvas() {
       />
       <PauseWhenCovered />
       <CameraRig />
+      <PhoneNotesAnchor element={messageAnchor} />
       <Resolution moving={dpr} />
       <FocusLight />
       <AmbienceRig />

@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL, INSTANT_CAMERA } from './spec';
+import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL, INSTANT_CAMERA, PHONE_REST } from './spec';
 
 export type ViewId =
   | 'hero'
@@ -21,11 +21,20 @@ export type ViewId =
   | 'bath'
   | 'archive'
   | 'rack'
+  | 'notes'
   | 'contact';
 
 export type View = { label: string; position: [number, number, number]; target: [number, number, number]; fov?: number };
 
 const EYE = 1.6;
+const [PX, PY, PZ] = PHONE_REST;
+
+export const MOBILE_NOTES_VIEW: View = {
+  label: 'Client notes',
+  position: [PX + 0.06, PY + 0.33, PZ + 0.26],
+  target: [PX, PY + 0.12, PZ - 0.064],
+  fov: 34,
+};
 
 export const VIEWS: Record<ViewId, View> = {
   // Inside the room, in the south-east corner, looking across it: the north wall
@@ -77,6 +86,12 @@ export const VIEWS: Record<ViewId, View> = {
   },
   /** Straight down the wardrobe bay, low enough that the rail sits in the upper third. */
   rack: { label: 'Rack', position: [-0.5, 1.42, 1.05], target: [-0.54, 1.3, -HALF_D], fov: 47 },
+  notes: {
+    label: 'Client notes',
+    position: [PX + 0.115, PY + 0.43, PZ + 0.35],
+    target: [PX, PY + 0.104, PZ - 0.038],
+    fov: 43,
+  },
   /** Over the foot of the bed, out through the window with the neon bolt on the pier. */
   contact: { label: 'Contact', position: [1.15, 1.62, 0.95], target: [1.5, 1.55, -HALF_D], fov: 44 },
 };

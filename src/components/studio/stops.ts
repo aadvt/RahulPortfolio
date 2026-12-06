@@ -1,5 +1,5 @@
 /**
- * The room as a portfolio: seven stops, walked west to east along the north
+ * The room as a portfolio, walked west to east along the north
  * wall. Each stop is a camera (views.ts), an object in the room that you can
  * click to get there, and a panel of real content.
  *
@@ -15,9 +15,9 @@
 import { create } from 'zustand';
 import { useStudioView, type ViewId } from './views';
 import { REELS } from './media';
-import { MONITOR, BADGE, TAG, WARDROBE, WINDOW, HALF_D } from './spec';
+import { MONITOR, BADGE, PHONE_REST, WARDROBE, WINDOW, HALF_D } from './spec';
 
-export type StopId = 'home' | 'work' | 'about' | 'archive' | 'rack' | 'contact';
+export type StopId = 'home' | 'about' | 'work' | 'archive' | 'rack' | 'feedback' | 'contact';
 
 export type Stop = {
   id: StopId;
@@ -45,22 +45,22 @@ export const STOPS: Stop[] = [
     anchor: [0, 1.2, 0],
   },
   {
-    id: 'work',
-    code: '01',
-    title: 'Work',
-    object: 'Monitor',
-    line: `${REELS.length} campaign films. Click the screen to roll the reel.`,
-    view: 'monitor',
-    anchor: [MONITOR.x, MONITOR.y, MONITOR.z + MONITOR.face],
-  },
-  {
     id: 'about',
-    code: '02',
+    code: '01',
     title: 'About',
     object: 'Studio ID',
     line: 'Digital designer and art director building image-led stories.',
     view: 'badge',
     anchor: [BADGE.x, BADGE.y, BADGE.z],
+  },
+  {
+    id: 'work',
+    code: '02',
+    title: 'Work',
+    object: 'Monitor',
+    line: `${REELS.length} campaign films. Click the screen to roll the reel.`,
+    view: 'monitor',
+    anchor: [MONITOR.x, MONITOR.y, MONITOR.z + MONITOR.face],
   },
   {
     id: 'archive',
@@ -81,8 +81,17 @@ export const STOPS: Stop[] = [
     anchor: [(WARDROBE.x0 + WARDROBE.x1) / 2, 1.4, -HALF_D + WARDROBE.depth * 0.5],
   },
   {
-    id: 'contact',
+    id: 'feedback',
     code: '05',
+    title: 'Notes',
+    object: 'Desk phone',
+    line: 'Feedback from clients and collaborators.',
+    view: 'notes',
+    anchor: [...PHONE_REST],
+  },
+  {
+    id: 'contact',
+    code: '06',
     title: 'Contact',
     object: 'Window',
     line: 'Available for freelance and contract work.',

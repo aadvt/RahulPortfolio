@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
-import { MONITOR as MON, BADGE, INSTANT_CAMERA, WARDROBE as WD, WINDOW as WIN, HALF_D } from './spec';
+import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, WARDROBE as WD, WINDOW as WIN, HALF_D } from './spec';
 import { STOP_BY_ID, goToStop, useStop, useStudioUI, type StopId } from './stops';
 import styles from './hud/studio.module.css';
 
@@ -43,6 +43,12 @@ const VOLUMES: Volume[] = [
     center: [(WD.x0 + WD.x1) / 2, WD.railY / 2, -HALF_D + WD.depth / 2],
     size: [WD.x1 - WD.x0, WD.railY, WD.depth + 0.02],
     pin: [(WD.x0 + WD.x1) / 2, WD.railY, -HALF_D + WD.depth * 0.8],
+  },
+  {
+    id: 'feedback',
+    center: [...PHONE_REST],
+    size: [0.14, 0.05, 0.19],
+    pin: [PHONE_REST[0], PHONE_REST[1] + 0.12, PHONE_REST[2]],
   },
   {
     id: 'contact',

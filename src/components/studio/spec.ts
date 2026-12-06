@@ -61,6 +61,8 @@ export const DESK = {
   tower: { x: -1.42, z: -1.82, w: 0.26, h: 0.50, d: 0.46 },
 } as const;
 
+export const PHONE_REST = [DESK.x1 - 0.19, DESK.top + 0.009, -HALF_D + 0.52] as const;
+
 /**
  * The 34" ultrawide. Derived from DESK rather than measured independently so
  * the panel can never drift off its own worktop, and pulled out of Desk.tsx

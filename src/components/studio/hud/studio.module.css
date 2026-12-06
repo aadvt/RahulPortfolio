@@ -260,7 +260,7 @@
   flex: 1;
   min-width: 0;
   display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  grid-template-columns: repeat(var(--stop-count), minmax(0, 1fr));
   margin: 0;
   padding: 0;
   list-style: none;
@@ -285,6 +285,187 @@
 }
 
 /* ------------------------------------------------------------------ */
+/* Desk phone messages                                                 */
+/* ------------------------------------------------------------------ */
+
+.phoneNotes {
+  --bubble: oklch(94% 0.035 355);
+  --bubble-blue: oklch(94% 0.031 241);
+  --bubble-sage: oklch(94% 0.033 142);
+  --bubble-ink: oklch(21% 0.017 12);
+  position: absolute;
+  z-index: 9;
+  inset: 0 auto auto 0;
+  width: min(410px, calc(100% - 32px));
+  transform: translate3d(
+      clamp(16px, calc(var(--note-x, 50vw) - min(205px, 50vw - 16px)), max(16px, 100vw - 426px)),
+      var(--note-y, 60vh), 0
+    ) translateY(-100%);
+  visibility: hidden;
+  pointer-events: none;
+}
+
+.phoneNotes[data-visible='true'] {
+  visibility: visible;
+}
+
+.phoneNotesHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-bottom: 7px;
+}
+
+.phoneNotesWindow {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  max-height: max(145px, calc(var(--note-y, 60vh) - 128px));
+  overflow: clip;
+}
+
+.phoneNotesThread {
+  position: relative;
+  display: grid;
+  flex: 0 0 auto;
+  gap: 9px;
+}
+
+.phoneNotesLabel {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border: 1px solid var(--faint);
+  background: var(--black);
+  color: var(--ink);
+}
+
+.phoneNotesLabel svg {
+  color: oklch(71% 0.19 22);
+}
+
+.phoneNotesLabel h2,
+.phoneNotesLabel span {
+  margin: 0;
+  font: 600 11px/1.2 var(--mono);
+  text-transform: uppercase;
+}
+
+.phoneNotesLabel span {
+  color: var(--dim);
+}
+
+.phoneBubble {
+  position: relative;
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr);
+  align-items: start;
+  align-content: start;
+  column-gap: 11px;
+  row-gap: 3px;
+  margin: 0;
+  padding: 11px 13px;
+  border-radius: 8px;
+  background: var(--bubble);
+  color: var(--bubble-ink);
+  box-shadow: 0 9px 24px rgb(11 7 10 / 34%);
+  pointer-events: auto;
+}
+
+.phoneBubble:nth-child(2) {
+  --bubble: var(--bubble-blue);
+}
+
+.phoneBubble:nth-child(3) {
+  --bubble: var(--bubble-sage);
+}
+
+.phoneNotes:has(.phoneBubble:nth-child(2):last-child) {
+  --bubble-tip: var(--bubble-blue);
+}
+
+.phoneNotes:has(.phoneBubble:nth-child(3):last-child) {
+  --bubble-tip: var(--bubble-sage);
+}
+
+.phoneNotes::after {
+  content: '';
+  position: absolute;
+  bottom: -10px;
+  left: 50%;
+  width: 18px;
+  height: 11px;
+  background: var(--bubble-tip, var(--bubble));
+  clip-path: polygon(0 0, 100% 0, 58% 100%);
+}
+
+.phoneBubble img {
+  grid-column: 1;
+  grid-row: 1 / span 2;
+  width: 36px;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.phoneBubble figcaption {
+  grid-column: 2;
+  grid-row: 1;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.phoneBubble blockquote {
+  grid-column: 2;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.42;
+}
+
+.phoneNotesArrows {
+  display: flex;
+  gap: 4px;
+}
+
+.phoneNotesArrows button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--faint);
+  background: var(--black);
+  pointer-events: auto;
+}
+
+.phoneNotesArrows button:hover:not(:disabled) {
+  border-color: var(--ink);
+}
+
+.phoneNotesArrows button:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+@media (max-width: 650px) and (max-height: 670px) {
+  .phoneNotesWindow:has(.phoneBubble:nth-child(3)) {
+    mask-image: linear-gradient(transparent, black 14px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .phoneNotes[data-visible='true'] .phoneNotesThread {
+    animation: phoneMessageIn 280ms var(--ease) both;
+  }
+}
+
+@keyframes phoneMessageIn {
+  from { opacity: 0; transform: translateY(18px) scale(0.96); }
+  to { opacity: 1; transform: none; }
+}
+
+/* ------------------------------------------------------------------ */
 /* Content panel                                                       */
 /* ------------------------------------------------------------------ */
 
@@ -298,16 +479,7 @@
   flex-direction: column;
   border: 1px solid var(--faint);
   background: var(--panel);
-  backdrop-filter: blur(14px) saturate(1.1);
-  clip-path: inset(0 0 0 100%);
-  visibility: hidden;
-  transition: clip-path 0.7s var(--ease-io), visibility 0s linear 0.7s;
-}
-
-.panelOn {
-  clip-path: inset(0 0 0 0);
-  visibility: visible;
-  transition: clip-path 0.8s var(--ease-io) 0.35s, visibility 0s;
+  animation: fadeUp 240ms var(--ease) both;
 }
 
 .panelHead {
@@ -337,12 +509,6 @@
   padding: 0 22px 28px;
   scrollbar-width: thin;
   scrollbar-color: rgba(244, 241, 236, 0.2) transparent;
-}
-
-/* children cascade in after the wipe */
-.panelOn .panelBody > * {
-  animation: fadeUp 0.6s var(--ease) both;
-  animation-delay: calc(0.75s + var(--d, 0) * 0.07s);
 }
 
 .panelTab {
@@ -891,9 +1057,7 @@
   white-space: nowrap;
 }
 
-/* ------------------------------------------------------------------ */
-/* Loader — a film leader                                              */
-/* ------------------------------------------------------------------ */
+/* Room loading */
 
 .loader {
   position: absolute;
@@ -902,87 +1066,45 @@
   display: grid;
   place-items: center;
   background: var(--black);
-  clip-path: inset(0 0 0 0);
-  transition: clip-path 1.1s var(--ease-io);
+  transition: opacity 260ms ease, visibility 260ms;
 }
 
 .loaderOut {
-  clip-path: inset(0 0 100% 0);
+  opacity: 0;
+  visibility: hidden;
   pointer-events: none;
 }
 
-.leader {
-  position: relative;
-  width: min(42vmin, 300px);
-  aspect-ratio: 1;
+.loaderIdentity {
   display: grid;
-  place-items: center;
+  justify-items: stretch;
+  gap: 15px;
 }
 
-.leaderRing {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  border: 1px solid var(--faint);
+.loaderIdentity .brandMark {
+  font-size: 46px;
 }
 
-.leaderRing::before {
+.loaderLine {
+  position: relative;
+  display: block;
+  height: 2px;
+  overflow: hidden;
+  background: var(--faint);
+}
+
+.loaderLine::after {
   content: '';
   position: absolute;
-  inset: 8%;
-  border-radius: 50%;
-  border: 1px solid var(--faint);
+  inset: 0 auto 0 0;
+  width: 42%;
+  background: var(--red);
+  animation: loadLine 1.1s ease-in-out infinite;
 }
 
-.leaderSweep {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: conic-gradient(from 0deg, rgba(227, 20, 42, 0.5), rgba(227, 20, 42, 0) 70%);
-  animation: sweep 1s linear infinite;
-}
-
-@keyframes sweep {
-  to { transform: rotate(360deg); }
-}
-
-.leaderCross {
-  position: absolute;
-  inset: 0;
-  background:
-    linear-gradient(var(--faint), var(--faint)) center / 1px 100% no-repeat,
-    linear-gradient(var(--faint), var(--faint)) center / 100% 1px no-repeat;
-}
-
-.leaderNum {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  opacity: 0;
-  font: 400 clamp(90px, 18vmin, 150px)/1 var(--display);
-  will-change: opacity, transform;
-  animation: leaderBeat 520ms var(--ease-io, ease-out) both;
-}
-
-.leaderNum3 { opacity: 1; animation-name: leaderBeatOut; animation-fill-mode: forwards; }
-.leaderNum2 { animation-delay: 520ms; animation-name: leaderBeatMid; animation-fill-mode: both; }
-.leaderNum1 { animation-delay: 1040ms; animation-name: leaderBeatIn; animation-fill-mode: both; }
-
-/* 3 and 2 hand over to the next number; 1 holds until the loader wipes. */
-@keyframes leaderBeatOut { 0%, 94% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.94); } }
-@keyframes leaderBeatMid { 0% { opacity: 0; transform: scale(1.08); } 6%, 94% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(0.94); } }
-@keyframes leaderBeatIn { 0% { opacity: 0; transform: scale(1.08); } 6%, 100% { opacity: 1; transform: scale(1); } }
-
-.leaderNum[data-reduced='true'] { animation: none; opacity: 0; }
-.leaderNum1[data-reduced='true'] { opacity: 1; }
-
-.loaderBrand {
-  position: absolute;
-  top: var(--gutter);
-  left: var(--gutter);
-  font: 400 26px/0.9 var(--display);
-  text-transform: uppercase;
+@keyframes loadLine {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(240%); }
 }
 
 /* ------------------------------------------------------------------ */
@@ -1112,13 +1234,8 @@
     right: var(--gutter);
     bottom: calc(var(--gutter) + 60px);
     width: auto;
-    height: calc(var(--sheet-h) - var(--gutter) - 60px);
-    clip-path: inset(100% 0 0 0);
+    height: min(var(--sheet-h), calc(100% - var(--gutter) * 2 - 112px));
     z-index: 2;
-  }
-
-  .panelOn {
-    clip-path: inset(0 0 0 0);
   }
 
   .panelBody {
@@ -1148,19 +1265,19 @@
   }
 }
 
+@media (max-width: 360px) {
+  .navItem {
+    font-size: 11px;
+    padding-inline: 0;
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .grain,
-  .leaderSweep {
+  .loaderLine::after,
+  .panel {
     animation: none;
   }
-
-  .panelOn .panelBody > * {
-    animation-duration: 0.01s;
-    animation-delay: 0s;
-  }
-
-  .panel,
-  .panelOn,
   .list,
   .listOn,
   .loader {

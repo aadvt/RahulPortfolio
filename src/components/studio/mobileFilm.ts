@@ -3,11 +3,10 @@
 import { useSyncExternalStore } from 'react';
 import { create } from 'zustand';
 import type { View } from './views';
-import { DESK, HALF_D } from './spec';
+import { DESK, PHONE_REST } from './spec';
 
 const query = '(max-width: 650px), (pointer: coarse) and (max-width: 1050px)';
 
-export const PHONE_REST = [DESK.x1 - 0.19, DESK.top + 0.009, -HALF_D + 0.52] as const;
 export const PHONE_RAISED = [PHONE_REST[0], DESK.top + 0.34, PHONE_REST[2] + 0.27] as const;
 
 export const DESK_PHONE_VIEW: View = {

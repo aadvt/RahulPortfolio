@@ -102,12 +102,16 @@ export function AboutContent() {
       <p className={styles.lede} style={d(1)}>
         {PROFILE.intro[1]}
       </p>
+    </>
+  );
+}
 
-      <Label n={2}>
-        What people say
-      </Label>
+export function FeedbackContent() {
+  return (
+    <>
+      <h2 className={styles.h}>Client <em>notes</em></h2>
       {FEEDBACK.map((f, i) => (
-        <figure key={f.name} className={styles.quote} style={d(3 + i)}>
+        <figure key={f.name} className={styles.quote} style={d(1 + i)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img src={f.avatar} alt="" loading="lazy" />
           <div>
@@ -166,11 +170,8 @@ export function ServicesContent() {
   return (
     <>
       <h2 className={styles.h} style={d(0)}>
-        On the <em>rack</em>
+        Services
       </h2>
-      <p className={styles.lede} style={d(1)}>
-        Four disciplines, worn in. Most projects pull from more than one hanger.
-      </p>
       <ul className={styles.services} style={d(2)}>
         {SERVICES.map((s, i) => {
           const isOpen = open === i;
@@ -226,9 +227,7 @@ export function ContactContent() {
   return (
     <>
       <h2 className={styles.h} style={d(0)}>
-        Let&rsquo;s make
-        <br />
-        something <em>loud</em>
+        Contact
       </h2>
       <span className={styles.status} style={d(1)}>
         <i aria-hidden="true" /> {PROFILE.status}
