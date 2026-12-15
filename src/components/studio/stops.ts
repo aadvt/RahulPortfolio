@@ -15,7 +15,7 @@
 import { create } from 'zustand';
 import { useStudioView, type ViewId } from './views';
 import { REELS } from './media';
-import { MONITOR, BADGE, PHONE_REST, WARDROBE, WINDOW, HALF_D } from './spec';
+import { MONITOR, BADGE, PHONE_REST, WARDROBE, ENVELOPE, HALF_D } from './spec';
 
 export type StopId = 'home' | 'about' | 'work' | 'archive' | 'rack' | 'feedback' | 'contact';
 
@@ -93,10 +93,10 @@ export const STOPS: Stop[] = [
     id: 'contact',
     code: '06',
     title: 'Contact',
-    object: 'Window',
-    line: 'Available for freelance and contract work.',
+    object: 'Envelope',
+    line: 'Write a letter to Rahul.',
     view: 'contact',
-    anchor: [WINDOW.centerX, (WINDOW.sill + WINDOW.head) / 2, -HALF_D - 0.05],
+    anchor: [ENVELOPE.x, ENVELOPE.y, ENVELOPE.z],
   },
 ];
 
@@ -116,6 +116,9 @@ export function useStop(): Stop {
 }
 
 export function goToStop(id: StopId) {
+  const ui = useStudioUI.getState();
+  if (ui.listOpen && !ui.failed) ui.setListOpen(false);
+  if (ui.panelHidden) ui.setPanelHidden(false);
   useStudioView.getState().setView(STOP_BY_ID[id].view);
 }
 
@@ -132,6 +135,10 @@ export function stepStop(delta: number) {
 /* ------------------------------------------------------------------ */
 
 type UI = {
+  /** Content follows the camera's arrival, not the navigation selection. */
+  presented: StopId | null;
+  writing: boolean;
+  service: number;
   /** The canvas has compiled and drawn its first frames. */
   sceneReady: boolean;
   /** The loader has lifted: the intro flight may start. */
@@ -156,6 +163,9 @@ type UI = {
 };
 
 export const useStudioUI = create<UI>((set) => ({
+  presented: null,
+  writing: false,
+  service: 0,
   sceneReady: false,
   ready: false,
   failed: false,
@@ -174,7 +184,7 @@ export const useStudioUI = create<UI>((set) => ({
 
 // Arriving somewhere new always shows that stop's panel again.
 useStudioView.subscribe((s, prev) => {
-  if (s.view !== prev.view) useStudioUI.setState({ panelHidden: false, hover: null });
+  if (s.view !== prev.view) useStudioUI.setState({ panelHidden: false, hover: null, presented: null });
 });
 
 /* ------------------------------------------------------------------ */
@@ -192,7 +202,7 @@ export const PROFILE = {
   portrait: '/images/IMG_5775.PNG',
   intro: [
     'Digital designer building image-led product stories.',
-    'Selected identity fragments, motion tests and visual systems — experimental, editorial, streetwear-forward.',
+    'I cut campaign films and design visual identities, from the first storyboard to the final frame.',
   ],
   traits: ['Experimental', 'Editorial', 'Streetwear-forward', 'Motion-led'],
 };
@@ -260,12 +270,12 @@ export const FEEDBACK = [
       'Creative, adaptable, and always improving. His editing has become increasingly refined and professional, making him a valuable asset to any project.',
   },
   {
-    name: 'Honey K',
+    name: 'TFOX',
     avatar: '/images/feedback/honey-k.png',
     quote: 'Smooth transitions, perfect timing, and incredible energy. His edits keep viewers engaged from start to finish.',
   },
   {
-    name: 'TFOX',
+    name: 'Honey K',
     avatar: '/images/feedback/tfox.png',
     quote: 'The attention to detail in every edit is what stands out most. Every project feels thoughtful and well-crafted.',
   },

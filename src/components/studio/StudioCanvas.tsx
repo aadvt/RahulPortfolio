@@ -15,6 +15,7 @@ import { useMobileFilm, usePhoneFocus } from './mobileFilm';
 import { applyLightmaps, useLightmaps } from './bake/lightmaps';
 import AmbienceRig from './AmbienceRig';
 import PhoneNotesAnchor from './PhoneNotesAnchor';
+import { useLightbox } from './hud/Lightbox';
 
 /**
  * Mounted inside the same Suspense boundary as the room, so it only starts
@@ -53,7 +54,9 @@ function PauseWhenCovered() {
   const indexOpen = useStudioUI((s) => s.listOpen);
   const mobileFilm = useMobileFilm();
   const phoneFocused = usePhoneFocus((s) => s.focused);
-  const covered = indexOpen || (mobileFilm && phoneFocused);
+  const photoOpen = useLightbox(s => s.index !== null);
+  const writing = useStudioUI(s => s.writing);
+  const covered = indexOpen || photoOpen || writing || (mobileFilm && phoneFocused);
   useEffect(() => {
     if (!covered) {
       setFrameloop('always');
@@ -93,11 +96,11 @@ const FULL_HD = 1920 * 1080;
 const still = () => {
   if (typeof window === 'undefined') return 1;
   const fit = Math.sqrt(FULL_HD / (window.innerWidth * window.innerHeight));
-  return Math.max(1, Math.min(screenDpr(), 2, fit));
+  return Math.max(1, Math.min(screenDpr(), coarse() ? 1.75 : 2, fit));
 };
 
-/** Starting pixel ratio while the camera travels: the same 1080p target. */
-const ceiling = () => still();
+/** Leave mobile GPUs headroom for camera moves, then sharpen the still. */
+const ceiling = () => coarse() ? Math.min(1.25, still()) : still();
 
 /**
  * Lowest pixel ratio the frame-rate monitor may drop to mid-flight. Held at 1

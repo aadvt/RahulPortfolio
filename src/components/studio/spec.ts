@@ -215,6 +215,12 @@ export const BED = {
   mattress: 0.26,
 } as const;
 
+/** Stationery on the clear corner of the duvet, just past the hoodie. */
+export const ENVELOPE = {
+  x: BED.x0 + 0.88, y: BED.deck + BED.mattress + 0.123, z: BED.z1 - 0.29,
+  width: 0.285, height: 0.172,
+};
+
 /** Charcoal low-pile rug filling the middle of the floor. */
 export const RUG = { x: -0.52, z: 0.86, w: 2.4, d: 1.94 } as const;
 

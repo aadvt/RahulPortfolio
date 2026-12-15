@@ -5,7 +5,7 @@
  */
 
 import { create } from 'zustand';
-import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL, INSTANT_CAMERA, PHONE_REST } from './spec';
+import { HALF_W, HALF_D, MONITOR, BADGE, BADGE_NORMAL, INSTANT_CAMERA, PHONE_REST, ENVELOPE as E } from './spec';
 
 export type ViewId =
   | 'hero'
@@ -28,6 +28,13 @@ export type View = { label: string; position: [number, number, number]; target: 
 
 const EYE = 1.6;
 const [PX, PY, PZ] = PHONE_REST;
+
+export const MOBILE_STUDIO_VIEW: View = {
+  label: 'Studio',
+  position: [HALF_W - 0.16, 1.94, HALF_D - 0.12],
+  target: [-0.12, 0.85, -1],
+  fov: 68,
+};
 
 export const MOBILE_NOTES_VIEW: View = {
   label: 'Client notes',
@@ -92,8 +99,12 @@ export const VIEWS: Record<ViewId, View> = {
     target: [PX, PY + 0.104, PZ - 0.038],
     fov: 43,
   },
-  /** Over the foot of the bed, out through the window with the neon bolt on the pier. */
-  contact: { label: 'Contact', position: [1.15, 1.62, 0.95], target: [1.5, 1.55, -HALF_D], fov: 44 },
+  contact: {
+    label: 'Letter',
+    position: [E.x, E.y + 0.57, E.z + 0.11],
+    target: [E.x, E.y, E.z - 0.032],
+    fov: 48,
+  },
 };
 
 /** Reference-sheet cameras. Only offered in the HUD with ?debug in the URL. */

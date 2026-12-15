@@ -11,7 +11,7 @@
 import * as THREE from 'three';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useStudioUI, stopForView } from '../stops';
+import { SERVICES, useStudioUI, stopForView } from '../stops';
 import { useStudioView } from '../views';
 import { BAKE_EXPORT } from '../bake/lightmaps';
 import { prefersReducedMotion } from '../interact';
@@ -149,6 +149,8 @@ export default function Garments({
   const hangers = useRef<(THREE.Group | null)[]>([]);
   const still = useMemo(() => BAKE_EXPORT || prefersReducedMotion(), []);
   const energy = useRef(0);
+  const serviceFor = (i: number) => Math.floor(i * SERVICES.length / items.length);
+  const interactive = useStudioUI(s => s.presented === 'rack' && !s.listOpen);
   useFrame(({ clock }, dt) => {
     if (still) return;
     const ui = useStudioUI.getState();
@@ -161,14 +163,21 @@ export default function Garments({
       if (!h) return;
       const phase = i * 1.7;
       h.rotation.z = g.tilt + amp * Math.sin(t * 1.6 + phase);
-      h.rotation.x = amp * 0.6 * Math.sin(t * 1.1 + phase * 0.7);
+      const selected = interactive && !ui.panelHidden && serviceFor(i) === ui.service;
+      const tilt = amp * 0.6 * Math.sin(t * 1.1 + phase * 0.7) - (selected ? 0.32 : 0);
+      h.rotation.x = THREE.MathUtils.damp(h.rotation.x, tilt, 8, dt);
     });
   });
 
   return (
     <group>
       {items.map((g, i) => (
-        <group key={i} position={[0, railY, 0]}>
+        <group key={i} position={[0, railY, 0]}
+          onClick={interactive ? (event) => {
+            if (event.delta > 6) return;
+            event.stopPropagation();
+            useStudioUI.setState({ service: serviceFor(i), panelHidden: false });
+          } : undefined}>
           <Garment hang={(el) => (hangers.current[i] = el)} railY={0} z={z} {...g} />
         </group>
       ))}

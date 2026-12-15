@@ -32,11 +32,11 @@ const FOCUS_EXPOSURE = 0.86;
 const KEY: Record<StopId, { radius: number; intensity: number }> = {
   home: { radius: 1, intensity: 0 },
   work: { radius: 0.75, intensity: 0 }, // the screen lights itself
-  about: { radius: 0.16, intensity: 3.2 },
+  about: { radius: 0.16, intensity: 1.6 },
   archive: { radius: 0.3, intensity: 1.45 },
   rack: { radius: 1.3, intensity: 15 },
   feedback: { radius: 0.24, intensity: 2.2 },
-  contact: { radius: 1.05, intensity: 8 },
+  contact: { radius: 0.29, intensity: 1.05 },
 };
 
 export default function FocusLight() {

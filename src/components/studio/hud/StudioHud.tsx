@@ -1,16 +1,20 @@
 'use client';
 
 import Link from 'next/link';
-import { ChevronLeft, ChevronRight, Lightbulb, LightbulbOff, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, ChevronsUp, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Shirt, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, STOP_BY_ID, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
 import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
-import { CONTENT } from './Content';
+import { CONTENT, WriteButton } from './Content';
 import { PANEL_STOPS } from './layout';
 import { useAmbience } from '../ambience';
 import { setSoundOn, sfx } from '../sound';
+import { PrintStrip, useLightbox } from './Lightbox';
+import { usePhoneFocus } from '../mobileFilm';
+
+const icons = { home: House, about: IdCard, work: Clapperboard, archive: Camera, rack: Shirt, feedback: MessageCircle, contact: Mail };
 
 /** Flip the room's sound; called from a click or key, so audio may start. */
 function toggleSound() {
@@ -59,6 +63,7 @@ function Panel({ id }: { id: StopId }) {
   return (
     <aside className={styles.panel} aria-label={`${STOP_BY_ID[id].title} details`}>
       <header className={styles.panelHead}>
+        <span><b>{STOP_BY_ID[id].code}</b> {STOP_BY_ID[id].object}</span>
         <button type="button" className={styles.panelClose} onClick={() => setHidden(true)}
           title="Hide details" aria-label="Hide details">
           <X size={18} aria-hidden="true" />
@@ -76,6 +81,7 @@ function Panel({ id }: { id: StopId }) {
 export default function StudioHud() {
   const stop = useStop();
   const landed = useStudioUI((s) => s.landed);
+  const presented = useStudioUI((s) => s.presented);
   const listOpen = useStudioUI((s) => s.listOpen);
   const setListOpen = useStudioUI((s) => s.setListOpen);
   const view = useStudioView((s) => s.view);
@@ -93,14 +99,14 @@ export default function StudioHud() {
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
       if (e.metaKey || e.ctrlKey || e.altKey) return;
       const ui = useStudioUI.getState();
-      if (!ui.landed) return;
+      if (!ui.landed || ui.writing || usePhoneFocus.getState().focused || useLightbox.getState().index !== null) return;
 
       if (e.key === 'i' || e.key === 'I') {
         ui.setListOpen(!ui.listOpen);
         return;
       }
       if (e.key === 'm' || e.key === 'M') {
-        toggleSound();
+        if (!useMonitor.getState().on) toggleSound();
         return;
       }
       if (ui.listOpen) return;
@@ -142,12 +148,20 @@ export default function StudioHud() {
             onClick={() => setListOpen(true)}
             aria-label="Open the portfolio index"
           >
+            <PanelsTopLeft size={16} aria-hidden />
             Index
           </button>
         </div>
       </div>
 
-      <Panel key={stop.id} id={stop.id} />
+      {presented === 'home' && (
+        <button type="button" className={styles.tourCue} aria-label="Meet Rahul" onClick={() => goToStop('about')}>
+          <ChevronsUp size={28} aria-hidden />
+        </button>
+      )}
+      {presented === 'contact' && <WriteButton inRoom />}
+      {presented && <Panel key={presented} id={presented} />}
+      {presented === 'archive' && <PrintStrip />}
 
       {/* stop rail */}
       <nav className={styles.nav} aria-label="Studio stops">
@@ -155,20 +169,26 @@ export default function StudioHud() {
           <ChevronLeft size={18} aria-hidden="true" />
         </button>
         <ol className={styles.navList}>
-          {STOPS.map((s) => (
+          {STOPS.map((s) => {
+            const Icon = icons[s.id];
+            return (
             <li key={s.id} data-stop={s.id}>
               <button
                 type="button"
                 className={`${styles.navItem} ${s.id === stop.id ? styles.navOn : ''}`}
                 aria-current={s.id === stop.id ? 'location' : undefined}
+                aria-label={s.title}
+                title={s.title}
                 onClick={() => goToStop(s.id)}
                 onPointerEnter={() => useStudioUI.getState().setHover(s.id === 'home' ? null : s.id)}
                 onPointerLeave={() => useStudioUI.getState().setHover(null)}
               >
-                {s.title}
+                <Icon size={17} aria-hidden />
+                <span>{s.title}</span>
               </button>
             </li>
-          ))}
+            );
+          })}
         </ol>
         <button type="button" className={styles.navArrow} onClick={() => stepStop(1)} aria-label="Next stop">
           <ChevronRight size={18} aria-hidden="true" />

@@ -22,7 +22,7 @@ const SECTIONS: { id: StopId; render: () => React.ReactNode }[] = [
   { id: 'about', render: () => <AboutContent /> },
   { id: 'work', render: () => <WorkContent inIndex /> },
   { id: 'archive', render: () => <ArchiveContent /> },
-  { id: 'rack', render: () => <ServicesContent /> },
+  { id: 'rack', render: () => <ServicesContent inIndex /> },
   { id: 'feedback', render: () => <FeedbackContent /> },
   { id: 'contact', render: () => <ContactContent /> },
 ];
@@ -65,6 +65,7 @@ export default function IndexView() {
   useEffect(() => {
     if (!open || failed) return;
     const onKey = (e: KeyboardEvent) => {
+      if (useStudioUI.getState().writing) return;
       if (e.key === 'Escape') {
         e.stopImmediatePropagation();
         setOpen(false);
@@ -73,11 +74,6 @@ export default function IndexView() {
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, failed, setOpen]);
-
-  const visit = (id: StopId) => {
-    setOpen(false);
-    goToStop(id);
-  };
 
   return (
     <section
@@ -122,7 +118,7 @@ export default function IndexView() {
           <article key={id} id={`index-${id}`} data-section={id} className={styles.listSection}>
             {!failed && (
               <header className={styles.listSectionHead}>
-                <button type="button" className={styles.listVisit} onClick={() => visit(id)}
+                <button type="button" className={styles.listVisit} onClick={() => goToStop(id)}
                   aria-label={`View ${STOP_BY_ID[id].title} in the studio`}>
                   View in studio
                 </button>

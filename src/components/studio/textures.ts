@@ -898,17 +898,15 @@ export function badgeTexture(): THREE.CanvasTexture {
     /* ---- barcode + footer ---- */
     let bx = PAD;
     ctx.fillStyle = 'rgba(26,22,24,0.88)';
-    while (bx < W - PAD - 150) {
+    while (bx < W - PAD - 270) {
       const w = 1.5 + rnd() * 4.5;
       ctx.fillRect(bx, 678, w, 44);
       bx += w + 1.5 + rnd() * 4;
     }
-    ctx.font = '700 17px ui-monospace, "Courier New", monospace';
-    ctx.fillStyle = 'rgba(40,34,36,0.66)';
-    ctx.textAlign = 'right';
-    ctx.fillText('INSTAGRAM', W - PAD, 697);
-    ctx.font = '700 20px ui-monospace, "Courier New", monospace';
+    ctx.font = '700 19px ui-monospace, "Courier New", monospace';
     ctx.fillStyle = ink;
+    ctx.textAlign = 'right';
+    ctx.fillText(PROFILE.email, W - PAD, 697, 255);
     ctx.fillText(PROFILE.instagram.handle, W - PAD, 722);
     ctx.textAlign = 'left';
 

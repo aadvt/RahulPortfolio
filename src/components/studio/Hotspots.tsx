@@ -13,7 +13,9 @@ import * as THREE from 'three';
 import { useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
-import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, WARDROBE as WD, WINDOW as WIN, HALF_D } from './spec';
+import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, WARDROBE as WD, ENVELOPE as E, AVATAR, HALF_D } from './spec';
+import { useAmbience } from './ambience';
+import { useMobileFilm } from './mobileFilm';
 import { STOP_BY_ID, goToStop, useStop, useStudioUI, type StopId } from './stops';
 import styles from './hud/studio.module.css';
 
@@ -42,7 +44,7 @@ const VOLUMES: Volume[] = [
     id: 'rack',
     center: [(WD.x0 + WD.x1) / 2, WD.railY / 2, -HALF_D + WD.depth / 2],
     size: [WD.x1 - WD.x0, WD.railY, WD.depth + 0.02],
-    pin: [(WD.x0 + WD.x1) / 2, WD.railY, -HALF_D + WD.depth * 0.8],
+    pin: [(WD.x0 + WD.x1) / 2, WD.railY - 0.42, -HALF_D + WD.depth * 0.8],
   },
   {
     id: 'feedback',
@@ -52,11 +54,9 @@ const VOLUMES: Volume[] = [
   },
   {
     id: 'contact',
-    // Stops at the window's east frame: the neon bolt on the pier beyond it is
-    // a toy of its own and needs its clicks.
-    center: [WIN.centerX - 0.04, (WIN.sill + WIN.head) / 2, -HALF_D + 0.04],
-    size: [WIN.width + 0.08, WIN.head - WIN.sill, 0.16],
-    pin: [WIN.centerX, WIN.head + 0.14, -HALF_D + 0.08],
+    center: [E.x, E.y, E.z],
+    size: [E.width, 0.055, E.height],
+    pin: [E.x, E.y + 0.12, E.z],
   },
 ];
 
@@ -97,20 +97,42 @@ function Volume({ v, active, live }: { v: Volume; active: boolean; live: boolean
   );
 }
 
-function HoverTag({ v }: { v: Volume }) {
+function Pin({ v, highlighted }: { v: Volume; highlighted: boolean }) {
   const stop = STOP_BY_ID[v.id];
   return (
-    <Html position={v.pin} center zIndexRange={[31, 0]} style={{ pointerEvents: 'none' }}>
-      <div className={styles.tag}>
-        {stop.title}
+    <Html position={v.pin} center zIndexRange={highlighted ? [8, 8] : [4, 4]}>
+      <button type="button" tabIndex={-1} className={styles.pin} data-highlighted={highlighted}
+        aria-label={stop.title} title={stop.title}
+        onPointerEnter={() => useStudioUI.getState().setHover(v.id)}
+        onPointerLeave={() => useStudioUI.getState().setHover(null)}
+        onClick={() => goToStop(v.id)}>
+        <span>{stop.title}</span>
+      </button>
+    </Html>
+  );
+}
+
+function Greeting() {
+  const lights = useAmbience(s => s.lightsOn);
+  return (
+    <Html position={[AVATAR.x, 1.98 * AVATAR.scale, AVATAR.z]} zIndexRange={[3, 3]}>
+      <div className={styles.greeting} data-lit={lights}>
+        <button type="button" tabIndex={-1} onClick={() => goToStop('about')} aria-label="Meet Rahul">
+          Hey, I'm <strong>Rahul</strong>
+        </button>
+        <svg aria-hidden viewBox="0 0 120 126" preserveAspectRatio="none">
+          <path pathLength="1" d="M117 3C51 6 24 65 53 65C82 65 64 19 30 43Q1 64 9 121M1 108L9 122L20 108" />
+        </svg>
       </div>
     </Html>
   );
 }
 
 export default function Hotspots() {
+  const mobile = useMobileFilm();
   const stop = useStop();
   const hover = useStudioUI((s) => s.hover);
+  const overview = useStudioUI(s => s.presented === 'home');
   const landed = useStudioUI((s) => s.landed);
   const listOpen = useStudioUI((s) => s.listOpen);
 
@@ -131,8 +153,8 @@ export default function Hotspots() {
         <Volume key={v.id} v={v} active={v.id === stop.id} live={live} />
       ))}
 
-      {live &&
-        VOLUMES.filter((v) => v.id === hover && v.id !== stop.id).map((v) => <HoverTag key={v.id} v={v} />)}
+      {live && overview && VOLUMES.map(v => <Pin key={v.id} v={v} highlighted={hover === v.id} />)}
+      {live && overview && mobile && <Greeting />}
     </group>
   );
 }

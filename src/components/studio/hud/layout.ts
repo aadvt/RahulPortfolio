@@ -7,7 +7,7 @@
 import type { StopId } from '../stops';
 
 /** Stops whose content lives in a side panel. Work plays on the monitor itself. */
-export const PANEL_STOPS: StopId[] = ['about', 'rack', 'contact'];
+export const PANEL_STOPS: StopId[] = ['about', 'rack'];
 
 /** Below this width the panel becomes a bottom sheet. */
 export const SHEET_BREAKPOINT = 900;
@@ -24,5 +24,6 @@ export const sheetHeight = (h: number) => Math.round(h * 0.52);
 export function panelInset(stop: StopId, hidden: boolean, w: number, h: number) {
   if (hidden || !PANEL_STOPS.includes(stop)) return { x: 0, y: 0 };
   if (w >= SHEET_BREAKPOINT) return { x: (panelWidth(w) + PANEL_GAP) / 2, y: 0 };
+  if (w > h && h <= 540) return { x: Math.min(w * 0.44, 360) / 2 + 10, y: 0 };
   return { x: 0, y: sheetHeight(h) * 0.42 };
 }

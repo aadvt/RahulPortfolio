@@ -114,12 +114,16 @@ export default function MobileFilm() {
 
   function scrollTo(index: number) {
     const rail = list.current;
-    if (rail) rail.scrollTo({ top: index * rail.clientHeight, behavior: 'smooth' });
+    if (rail) rail.scrollTo({ top: index * rail.clientHeight,
+      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   }
 
   return (
     <dialog ref={dialog} className={styles.phoneFeed} aria-label="Studio films" onCancel={event => { event.preventDefault(); close(); }}>
       <div className={styles.phoneFeedHeader}>
+        <div className={styles.filmProgress} aria-hidden="true">
+          {REELS.map((film, i) => <i key={film.id} data-active={i <= selected} />)}
+        </div>
         <button autoFocus type="button" aria-label="Return to room" onClick={close}><X size={23} /></button>
       </div>
       <div ref={list} className={styles.phoneFeedList} tabIndex={0} aria-label="Swipe to browse films"

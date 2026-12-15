@@ -7,24 +7,47 @@
  * rendered inside it.
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
+import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { create } from 'zustand';
 import styles from './studio.module.css';
-import { ARCHIVE } from '../stops';
+import { PRINTS } from '../media';
 
-type Store = { index: number | null; open: (i: number) => void; close: () => void; step: (d: number) => void };
+type Store = { latest: number; index: number | null; open: (i: number) => void; close: () => void; step: (d: number) => void };
 
 export const useLightbox = create<Store>((set) => ({
+  latest: 0,
   index: null,
   open: (index) => set({ index }),
   close: () => set({ index: null }),
-  step: (d) => set((s) => (s.index === null ? s : { index: (s.index + d + ARCHIVE.length) % ARCHIVE.length })),
+  step: (d) => set((s) => (s.index === null ? s : { index: (s.index + d + PRINTS.length) % PRINTS.length })),
 }));
+
+export function PrintStrip() {
+  const latest = useLightbox(s => s.latest);
+  const open = useLightbox(s => s.open);
+  return (
+    <div className={styles.printStrip} role="group" aria-label="Campaign photos">
+      {PRINTS.map((photo, i) => (
+        <button key={photo.id} type="button" onClick={() => open(i)} aria-label={`Enlarge ${photo.client} photo`}
+          title={photo.name} aria-current={latest === i ? 'true' : undefined}>
+          <img src={photo.thumbnail} alt="" />
+        </button>
+      ))}
+    </div>
+  );
+}
 
 export default function Lightbox() {
   const index = useLightbox((s) => s.index);
   const close = useLightbox((s) => s.close);
   const step = useLightbox((s) => s.step);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const visible = index !== null;
+  useEffect(() => {
+    if (visible) dialog.current?.showModal();
+  }, [visible]);
 
   // Owns the keyboard while it is up (capture phase, so the room's own
   // Esc / arrow handlers never see these keys).
@@ -43,22 +66,35 @@ export default function Lightbox() {
   }, [index, close, step]);
 
   if (index === null) return null;
+  const photo = PRINTS[index];
 
   return (
-    <div className={styles.lightbox} onClick={close} role="dialog" aria-modal="true" aria-label="Image viewer">
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img key={index} src={ARCHIVE[index]} alt="" />
-      <div className={styles.lightboxBar} onClick={(e) => e.stopPropagation()}>
-        <button type="button" onClick={() => step(-1)}>
-          ← Prev
+    <dialog ref={dialog} className={styles.lightbox} aria-label="Campaign photos"
+      onCancel={close} onClick={e => { if (e.target === e.currentTarget) close(); }}
+      onTouchStart={e => {
+        const touch = e.touches[0];
+        start.current = e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+      }}
+      onTouchEnd={e => {
+        if (!start.current) return;
+        const touch = e.changedTouches[0];
+        const dx = touch.clientX - start.current.x;
+        if (Math.abs(dx) > Math.max(44, Math.abs(touch.clientY - start.current.y))) step(dx < 0 ? 1 : -1);
+        start.current = null;
+      }}>
+      <button className={styles.lightboxClose} type="button" onClick={close} aria-label="Close photo" title="Close photo"><X /></button>
+      <img key={index} src={photo.poster} alt={`${photo.client}: ${photo.name}`} />
+      <div className={styles.lightboxBar}>
+        <button type="button" aria-label="Previous photo" title="Previous photo" onClick={() => step(-1)}>
+          <ChevronLeft />
         </button>
-        <span>
-          {String(index + 1).padStart(2, '0')} / {String(ARCHIVE.length).padStart(2, '0')} · esc to close
+        <span aria-live="polite">
+          {photo.client} · {index + 1} / {PRINTS.length}
         </span>
-        <button type="button" onClick={() => step(1)}>
-          Next →
+        <button type="button" aria-label="Next photo" title="Next photo" onClick={() => step(1)}>
+          <ChevronRight />
         </button>
       </div>
-    </div>
+    </dialog>
   );
 }

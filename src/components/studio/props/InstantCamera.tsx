@@ -6,15 +6,15 @@ import { useTexture } from '@react-three/drei';
 import { MathUtils, SRGBColorSpace, type Group } from 'three';
 import { Panel, plain } from '../kit';
 import { INSTANT_CAMERA } from '../spec';
-import { REELS } from '../media';
+import { PRINTS as photos } from '../media';
+import { useLightbox } from '../hud/Lightbox';
 import { goToStop, useStudioUI } from '../stops';
 import { useStudioView } from '../views';
 import { TOUR } from '../tour';
 import { prefersReducedMotion } from '../interact';
 
-const photos = REELS.slice(1);
-const sources = photos.map(photo => `/studio/reel/${photo.id}.webp`);
-const interval = 1.05;
+const sources = photos.map(photo => photo.thumbnail);
+const interval = 1.65;
 const printWidth = 0.14;
 const printLength = 0.17;
 const shell = plain('#ded7bf', 0.72);
@@ -34,12 +34,14 @@ function Prints() {
     if (!atCamera && !active.current) return;
     const before = elapsed.current;
     if (!atCamera) elapsed.current = 0;
-    else if (!TOUR.moving && !TOUR.flying && ui.landed && !ui.listOpen) {
+    else if (!TOUR.moving && !TOUR.flying && ui.landed && !ui.listOpen && useLightbox.getState().index === null) {
       elapsed.current = prefersReducedMotion() ? photos.length * interval
         : Math.min(photos.length * interval, before + Math.min(dt, 0.1));
     }
     if (before === elapsed.current && active.current === atCamera) return;
     active.current = atCamera;
+    const latest = Math.max(0, Math.floor((elapsed.current - 0.15) / interval));
+    if (latest !== useLightbox.getState().latest) useLightbox.setState({ latest });
 
     prints.current.forEach((print, index) => {
       if (!print) return;
@@ -81,7 +83,14 @@ function Prints() {
 export default function InstantCamera() {
   return (
     <group name="Instant photo camera" position={[...INSTANT_CAMERA]} userData={{ noBake: true }}
-      onClick={event => { event.stopPropagation(); goToStop('archive'); }}>
+      onClick={event => {
+        event.stopPropagation();
+        if (event.delta > 6) return;
+        if (useStudioUI.getState().presented === 'archive') {
+          const gallery = useLightbox.getState();
+          gallery.open(gallery.latest);
+        } else goToStop('archive');
+      }}>
       <Panel size={[0.27, 0.205, 0.158]} position={[0, 0.122, 0]} material={shell} radius={0.016} />
       <Panel size={[0.252, 0.094, 0.012]} position={[0, 0.15, 0.079]} material={trim} radius={0.005} />
       <group position={[0.002, 0.148, 0.085]} rotation={[Math.PI / 2, 0, 0]}>

@@ -122,6 +122,13 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
   const playerRef = useRef<VimeoPlayer | null>(null);
 
   const [playing, setPlaying] = useState(false);
+  const [started, setStarted] = useState(false);
+  const [delayed, setDelayed] = useState(false);
+  useEffect(() => {
+    if (started) return;
+    const timer = window.setTimeout(() => setDelayed(true), 6000);
+    return () => window.clearTimeout(timer);
+  }, [started, track]);
   const [time, setTime] = useState(0);
   const [duration, setDuration] = useState(0);
   const [buffered, setBuffered] = useState(0);
@@ -148,9 +155,10 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
     const p = new w.Vimeo.Player(iframeRef.current);
     playerRef.current = p;
 
-    p.on('play', () => setPlaying(true));
+    p.on('play', () => { setPlaying(true); setStarted(true); });
     p.on('pause', () => setPlaying(false));
     p.on('timeupdate', (d) => {
+      if (d.seconds) setStarted(true);
       if (!scrubbing.current && d.seconds != null) setTime(d.seconds);
       if (d.duration) setDuration(d.duration);
     });
@@ -176,6 +184,8 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
       first.current = false; // the iframe already booted on REELS[track]
       return;
     }
+    setStarted(false);
+    setDelayed(false);
     const p = playerRef.current;
     if (!p) return;
     setTime(0);
@@ -332,6 +342,12 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
             frameBorder="0"
           />
           <span className="rmGlass" />
+          {!started && (
+            <div className="rmPoster">
+              <img src={reel.poster} alt={reel.name} />
+              {delayed && <a href={`https://vimeo.com/${reel.id}`} target="_blank" rel="noreferrer">Watch on Vimeo ↗</a>}
+            </div>
+          )}
         </section>
       </div>
 
@@ -466,6 +482,9 @@ const CSS = /* css */ `
 
 .rmStage{position:relative;flex:1 1 auto;background:#000;min-width:0;}
 .rmStage iframe{position:absolute;inset:0;width:100%;height:100%;border:0;}
+.rmPoster{position:absolute;inset:0;background:#09080a;display:grid;place-items:center;pointer-events:none;}
+.rmPoster img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;}
+.rmPoster a{position:relative;padding:15px 20px;background:#131114;color:#f4f1ec;pointer-events:auto; font-size:18px;}
 .rmGlass{position:absolute;inset:0;pointer-events:none;
   background:linear-gradient(118deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,0) 34%),
              radial-gradient(120% 90% at 50% 45%,rgba(0,0,0,0) 55%,rgba(0,0,0,.45) 100%);}
@@ -529,7 +548,6 @@ const WORLD = new THREE.Vector3(MON.x, MON.y, MON.z + MON.face);
 
 export default function MonitorScreen() {
   const on = useMonitor((s) => s.on);
-  const wake = useMonitor((s) => s.wake);
   const sleep = useMonitor((s) => s.sleep);
   const setView = useStudioView((s) => s.setView);
 
@@ -563,11 +581,10 @@ export default function MonitorScreen() {
   const enter = useCallback(
     (e: ThreeEvent<MouseEvent>) => {
       e.stopPropagation();
-      if (on) return;
-      wake();
+      if (on || e.delta > 6) return;
       setView('monitor');
     },
-    [on, wake, setView]
+    [on, setView]
   );
 
   const exit = useCallback(() => {

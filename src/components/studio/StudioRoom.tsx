@@ -14,7 +14,8 @@ import { Component, useEffect, useRef, useState, type CSSProperties, type ReactN
 import { useStudioView } from './views';
 import { loadLightmaps, useLightmaps } from './bake/lightmaps';
 import { startClock, useAmbience } from './ambience';
-import { setSoundOn, setCityLevel, sfx } from './sound';
+import { setSoundOn, sfx } from './sound';
+import { LetterComposer } from './hud/Content';
 import { useMonitor } from './monitor';
 import { useStudioUI, STOPS, stopForView } from './stops';
 import StudioHud from './hud/StudioHud';
@@ -55,6 +56,7 @@ function hasWebGL() {
 
 export default function StudioRoom() {
   const view = useStudioView((s) => s.view);
+  const presented = useStudioUI((s) => s.presented);
   const mobileFilm = useMobileFilm();
   const phoneFocused = usePhoneFocus((s) => s.focused);
   const messageAnchor = useRef<HTMLElement>(null);
@@ -77,8 +79,7 @@ export default function StudioRoom() {
   useEffect(() => startClock(), []);
 
   // Sound. A remembered "on" can only start inside a gesture, so the first
-  // tap or key does it; after that, moves between stops whoosh and the city
-  // swells at the window.
+  // tap or key does it; after that, moves between stops whoosh.
   useEffect(() => {
     const kick = () => {
       if (!useAmbience.getState().muted) setSoundOn(true);
@@ -88,7 +89,6 @@ export default function StudioRoom() {
     const offView = useStudioView.subscribe((s, prev) => {
       if (s.view === prev.view) return;
       sfx.whoosh();
-      setCityLevel(stopForView(s.view) === 'contact');
     });
     const offHover = useStudioUI.subscribe((s, prev) => {
       if (s.hover && s.hover !== prev.hover) sfx.hover();
@@ -143,16 +143,17 @@ export default function StudioRoom() {
   // The machine follows the camera: arriving at the desk boots it, going
   // anywhere else puts it to sleep so no audio keeps playing off-screen.
   useEffect(() => {
-    if (view === 'monitor' && !mobileFilm) wake();
-    else sleep();
-  }, [view, mobileFilm, wake, sleep]);
+    if (view !== 'monitor' || mobileFilm || listOpen) sleep();
+    else if (presented === 'work') wake();
+  }, [view, presented, mobileFilm, listOpen, wake, sleep]);
 
   // Escape backs out of any close-up. The player owns the key while it is
   // mounted, so this only runs once the monitor is asleep.
   useEffect(() => {
     if (on || view === 'hero') return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !useStudioUI.getState().listOpen) setView('hero');
+      const ui = useStudioUI.getState();
+      if (e.key === 'Escape' && !ui.listOpen && !ui.writing && !document.querySelector('dialog[open]')) setView('hero');
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -180,6 +181,7 @@ export default function StudioRoom() {
       {mobileFilm && phoneFocused && landed && !listOpen && view === 'monitor' && <MobileFilm />}
       <IndexView />
       <Lightbox />
+      <LetterComposer />
       <Loader />
     </div>
   );

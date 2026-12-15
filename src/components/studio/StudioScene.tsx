@@ -13,6 +13,7 @@ import Desk from './props/Desk';
 import Chair from './props/Chair';
 import IdBadge from './parts/IdBadge';
 import Bed from './props/Bed';
+import Envelope from './props/Envelope';
 import { LaundryTower, Nightstand, NeonBolt } from './props/EastWall';
 import { GraffitiTag, Plaque, WaveSign, Poster, WallShelf } from './props/WallArt';
 import FloorProps from './props/FloorProps';
@@ -49,6 +50,7 @@ export default function StudioScene() {
       <Chair />
       <IdBadge />
       <Bed />
+      <Envelope />
       <Nightstand />
 
       {/* loose props */}

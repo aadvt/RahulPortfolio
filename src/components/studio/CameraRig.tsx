@@ -26,20 +26,25 @@ import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls } from '@react-three/drei';
 import gsap from 'gsap';
-import { MOBILE_NOTES_VIEW, VIEWS, useStudioView, type View } from './views';
-import { STOPS, useStudioUI, stopForView } from './stops';
+import { MOBILE_NOTES_VIEW, MOBILE_STUDIO_VIEW, VIEWS, useStudioView, type View } from './views';
+import { STOPS, useStudioUI, stopForView, type StopId } from './stops';
 import { TOUR, LAST, WORK_STOP, stopIndex, bindTourInput } from './tour';
-import { DESK_PHONE_VIEW, SCREEN_VIEW, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+import { DESK_PHONE_VIEW, SCREEN_VIEW, useMobileFilm, usesMobileFilm, setPhoneFocus } from './mobileFilm';
+import { panelInset } from './hud/layout';
 
 /** On phones the Work stop is Rahul's phone screen, not the desk monitor. */
 function tourView(view: keyof typeof VIEWS) {
   if (usesMobileFilm()) {
+    if (view === 'hero') return MOBILE_STUDIO_VIEW;
     if (view === 'monitor') return SCREEN_VIEW;
     if (view === 'notes') return MOBILE_NOTES_VIEW;
   }
   return VIEWS[view];
 }
-import { panelInset } from './hud/layout';
+
+function present(id: StopId | null) {
+  if (useStudioUI.getState().presented !== id) useStudioUI.setState({ presented: id });
+}
 
 const PHONE_APPROACH = 0.48;
 
@@ -64,14 +69,15 @@ const prefersReducedMotion = () =>
 const REF_ASPECT = 1.25;
 export function fovFor(v: View, aspect: number): number {
   const base = v.fov ?? 50;
-  if (aspect >= REF_ASPECT) return base;
+  const refAspect = v === VIEWS.contact ? 0.67 : REF_ASPECT;
+  if (aspect >= refAspect) return base;
   const half = THREE.MathUtils.degToRad(base / 2);
-  const widened = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) * (REF_ASPECT / aspect)));
-  return Math.min(widened, 90);
+  const widened = THREE.MathUtils.radToDeg(2 * Math.atan(Math.tan(half) * (refAspect / aspect)));
+  return Math.min(widened, v === MOBILE_STUDIO_VIEW ? 101 : 90);
 }
 
 /** Seconds for a move of `d` metres. */
-const durationFor = (d: number) => THREE.MathUtils.clamp(0.8 + d * 0.17, 0.85, 2.3);
+const durationFor = (d: number) => THREE.MathUtils.clamp(0.65 + d * 0.14, 0.75, 1.55);
 
 /** Boom height for a move between two views, as in a click-flight. */
 function liftFor(a: View, b: View) {
@@ -122,6 +128,7 @@ export default function CameraRig() {
   const controls = useRef<Controls>(null);
   const view = useStudioView((s) => s.view);
   const ready = useStudioUI((s) => s.ready);
+  const mobile = useMobileFilm();
   const { camera, size, gl } = useThree();
   const cam = camera as THREE.PerspectiveCamera;
 
@@ -164,7 +171,7 @@ export default function CameraRig() {
     const f0 = cam.fov;
     const p1 = new THREE.Vector3(...v.position);
     const t1 = new THREE.Vector3(...v.target);
-    const f1 = fovFor(v, size.width / size.height);
+    const f1 = fovFor(v, cam.aspect);
 
     const dist = p0.distanceTo(p1) + t0.distanceTo(t1) * 0.5;
     const reduced = prefersReducedMotion();
@@ -183,10 +190,13 @@ export default function CameraRig() {
     };
 
     const arrive = () => {
+      flying.current = false;
+      c.enabled = true;
       TOUR.flying = false;
       const i = stopIndex();
       if (i >= 0) TOUR.p = TOUR.target = i;
       opts.onDone?.();
+      if (!TOUR.flying) present(stopForView(useStudioView.getState().view));
     };
 
     if (duration === 0) {
@@ -219,6 +229,7 @@ export default function CameraRig() {
    * phone lifts toward the camera.
    */
   const flyView = (id: keyof typeof VIEWS, opts: Parameters<typeof fly>[1] = {}) => {
+    present(null);
     setPhoneFocus(false);
     const v = tourView(id);
     const travel = () => {
@@ -249,7 +260,7 @@ export default function CameraRig() {
     const c = controls.current;
     const v = tourView('hero');
     const target = new THREE.Vector3(...v.target);
-    const out = new THREE.Vector3(...v.position).sub(target).multiplyScalar(1.08).add(target);
+    const out = new THREE.Vector3(...v.position).sub(target).multiplyScalar(mobile ? 1.02 : 1.08).add(target);
     out.y += 0.35;
     cam.position.copy(out);
     cam.fov = fovFor(v, size.width / size.height) + 6;
@@ -284,7 +295,7 @@ export default function CameraRig() {
     }
     flyView(view);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [view]);
+  }, [view, mobile]);
 
   // Re-frame for the new aspect when the window changes shape between moves.
   useEffect(() => {
@@ -308,6 +319,9 @@ export default function CameraRig() {
     window.addEventListener('keydown', poke);
     const unbind = bindTourInput();
     return () => {
+      tween.current?.kill();
+      TOUR.flying = TOUR.moving = false;
+      setPhoneFocus(false);
       unbind();
       el.removeEventListener('pointerdown', poke);
       el.removeEventListener('wheel', poke);
@@ -344,7 +358,7 @@ export default function CameraRig() {
           fov: cam.fov - base.fov,
         };
       }
-      TOUR.p += (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 3.4));
+      TOUR.p += (TOUR.target - TOUR.p) * (1 - Math.exp(-dt * 4.8));
       if (Math.abs(TOUR.target - TOUR.p) < 0.002 && Number.isInteger(TOUR.target)) {
         TOUR.p = TOUR.target;
         TOUR.moving = false;
@@ -366,6 +380,8 @@ export default function CameraRig() {
         tourSet.current = near;
         useStudioView.getState().setView(near);
       }
+      const close = Math.abs(TOUR.p - Math.round(TOUR.p)) < 0.07;
+      present(close ? stopForView(near) : null);
     }
 
     // Idle sway on the overview only — anywhere else the user is reading.
@@ -374,6 +390,7 @@ export default function CameraRig() {
       ui.landed &&
       !flying.current &&
       currentView === 'hero' &&
+      !mobile &&
       !ui.listOpen &&
       !prefersReducedMotion() &&
       now - lastInput.current > IDLE_AFTER;
@@ -391,7 +408,7 @@ export default function CameraRig() {
 
     // Slide the projection so the subject sits in the space the panel leaves.
     const want = panelInset(stopForView(currentView), ui.panelHidden || ui.listOpen, size.width, size.height);
-    const k = 1 - Math.exp(-dt * 6);
+    const k = prefersReducedMotion() ? 1 : 1 - Math.exp(-dt * 9);
     shift.current.x += (want.x - shift.current.x) * k;
     shift.current.y += (want.y - shift.current.y) * k;
     const sx = shift.current.x;

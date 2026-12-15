@@ -64,6 +64,11 @@ export const REELS: Reel[] = [
   },
 ];
 
+export const PRINTS = REELS.slice(1).map((film) => ({
+  ...film,
+  thumbnail: `/studio/reel/${film.id}.webp`,
+}));
+
 /**
  * Our own controls drive playback, so every piece of Vimeo's chrome is off.
  * Autoplay starts muted because no browser will start audio inside a
