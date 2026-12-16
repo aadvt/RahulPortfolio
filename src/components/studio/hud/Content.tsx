@@ -17,14 +17,6 @@ import { useMonitor } from '../monitor';
 
 const d = (n: number) => ({ '--d': n }) as CSSProperties;
 
-const titleCase = (s: string) => s.toLowerCase().replace(/\b\w/g, (c) => c.toUpperCase());
-
-/** "Darktrace, Powerade, … and Revolut" — the showreel is not a client. */
-const CLIENTS = (() => {
-  const names = REELS.filter((r) => r.client !== 'SHOWREEL').map((r) => titleCase(r.client));
-  return names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names.join('');
-})();
-
 /* ------------------------------------------------------------------ */
 /* 02 Work                                                             */
 /* ------------------------------------------------------------------ */
@@ -35,11 +27,8 @@ export function WorkContent({ inIndex = false }: { inIndex?: boolean }) {
   return (
     <>
       <h2 className={styles.h} style={d(0)}>
-        Selected <em>films</em>
+        Films
       </h2>
-      <p className={styles.lede} style={d(1)}>
-        Campaign edits for {CLIENTS}.
-      </p>
       <ul className={styles.reels} style={d(2)}>
         {REELS.map((r, i) => (
           <li key={r.id} className={styles.reel}>
@@ -47,7 +36,6 @@ export function WorkContent({ inIndex = false }: { inIndex?: boolean }) {
             <img src={r.poster} alt="" loading="lazy" />
             <span>
               <b>{r.client}</b>
-              <em>{r.name}</em>
             </span>
             {inIndex && !failed ? (
               <button
@@ -57,7 +45,7 @@ export function WorkContent({ inIndex = false }: { inIndex?: boolean }) {
                   goToStop('work');
                 }}
               >
-                Play in room →
+                Play
               </button>
             ) : (
               <a href={`https://vimeo.com/${r.id}`} target="_blank" rel="noreferrer">
@@ -134,7 +122,7 @@ export function AboutContent() {
 export function FeedbackContent() {
   return (
     <>
-      <h2 className={styles.h}>Client <em>notes</em></h2>
+      <h2 className={styles.h}>Notes</h2>
       {FEEDBACK.map((f, i) => (
         <figure key={f.name} className={styles.quote} style={d(1 + i)}>
           {/* eslint-disable-next-line @next/next/no-img-element */}
@@ -164,7 +152,7 @@ export function ArchiveContent() {
   }, [indexOpen]);
   return (
     <>
-      <h2 className={styles.h}>Campaign <em>stills</em></h2>
+      <h2 className={styles.h}>Stills</h2>
       <div className={styles.projection}>
         {playing ? (
           <iframe key={film.id} title={film.name} src={`https://player.vimeo.com/video/${film.id}?autoplay=1&playsinline=1&dnt=1`}
@@ -175,7 +163,7 @@ export function ArchiveContent() {
           </button>
         )}
       </div>
-      <p className={styles.lede}>{film.client} / {film.name}</p>
+      <p className={styles.lede}>{film.client}</p>
       <div className={styles.contactStrip} aria-label="Campaign stills" role="group">
         {films.map((entry, i) => (
           <button key={entry.id} type="button" aria-pressed={selected === i}
@@ -267,7 +255,6 @@ export function ContactContent() {
   return (
     <>
       <h2 className={styles.h}>Contact</h2>
-      <p className={styles.status}><i aria-hidden /> {PROFILE.status}</p>
       <WriteButton />
     </>
   );

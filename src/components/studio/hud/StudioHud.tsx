@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, ChevronLeft, ChevronRight, ChevronsUp, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Shirt, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Shirt, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, STOP_BY_ID, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
@@ -155,8 +155,17 @@ export default function StudioHud() {
       </div>
 
       {presented === 'home' && (
-        <button type="button" className={styles.tourCue} aria-label="Meet Rahul" onClick={() => goToStop('about')}>
-          <ChevronsUp size={28} aria-hidden />
+        <button type="button" className={styles.tourCue} aria-label="Meet Rahul" title="Meet Rahul" onClick={() => goToStop('about')}>
+          <svg viewBox="0 0 88 74" aria-hidden="true">
+            <path className={styles.pencilLoop} pathLength="1"
+              d="M62 13C39 1 5 27 12 52C19 77 72 66 75 32C78 4 38 3 19 22C4 37 6 61 29 67" />
+            <g className={styles.cueArrow}>
+              <path fill="currentColor" d="M41 19Q46 16 46 22L44 47Q51 40 57 37Q61 37 58 41L44 56Q41 59 39 55L28 40Q27 35 31 37L40 47Z" />
+            </g>
+            <path className={styles.cueStar} d="M68 3L72 23M59 15L81 10M61 7L79 19M76 4L64 22" />
+          </svg>
+          <span className={styles.scrollLabel}>Scroll</span>
+          <span className={styles.swipeLabel}>Swipe</span>
         </button>
       )}
       {presented === 'contact' && <WriteButton inRoom />}

@@ -12,6 +12,7 @@
 
 import { useEffect, useRef, useState } from 'react';
 import styles from './studio.module.css';
+import { useMobileFilm } from '../mobileFilm';
 import { STOPS, STOP_BY_ID, goToStop, useStudioUI, useStop, type StopId } from '../stops';
 import { WorkContent, AboutContent, ArchiveContent, ServicesContent, FeedbackContent, ContactContent } from './Content';
 
@@ -22,12 +23,13 @@ const SECTIONS: { id: StopId; render: () => React.ReactNode }[] = [
   { id: 'about', render: () => <AboutContent /> },
   { id: 'work', render: () => <WorkContent inIndex /> },
   { id: 'archive', render: () => <ArchiveContent /> },
-  { id: 'rack', render: () => <ServicesContent inIndex /> },
   { id: 'feedback', render: () => <FeedbackContent /> },
+  { id: 'rack', render: () => <ServicesContent inIndex /> },
   { id: 'contact', render: () => <ContactContent /> },
 ];
 
 export default function IndexView() {
+  const mobile = useMobileFilm();
   const open = useStudioUI((s) => s.listOpen);
   const failed = useStudioUI((s) => s.failed);
   const setOpen = useStudioUI((s) => s.setListOpen);
@@ -120,7 +122,7 @@ export default function IndexView() {
               <header className={styles.listSectionHead}>
                 <button type="button" className={styles.listVisit} onClick={() => goToStop(id)}
                   aria-label={`View ${STOP_BY_ID[id].title} in the studio`}>
-                  View in studio
+                  {mobile && id === 'work' ? 'Phone' : STOP_BY_ID[id].object} ↗
                 </button>
               </header>
             )}
