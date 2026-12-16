@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, ChevronLeft, ChevronRight, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Shirt, Volume2, VolumeX, X } from 'lucide-react';
+import { Camera, ChevronLeft, ChevronRight, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, STOP_BY_ID, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
@@ -14,7 +14,7 @@ import { setSoundOn, sfx } from '../sound';
 import { PrintStrip, useLightbox } from './Lightbox';
 import { usePhoneFocus } from '../mobileFilm';
 
-const icons = { home: House, about: IdCard, work: Clapperboard, archive: Camera, rack: Shirt, feedback: MessageCircle, contact: Mail };
+const icons = { home: House, about: IdCard, work: Clapperboard, archive: Camera, feedback: MessageCircle, contact: Mail };
 
 /** Flip the room's sound; called from a click or key, so audio may start. */
 function toggleSound() {

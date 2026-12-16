@@ -11,8 +11,6 @@
 import * as THREE from 'three';
 import { useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { SERVICES, useStudioUI, stopForView } from '../stops';
-import { useStudioView } from '../views';
 import { BAKE_EXPORT } from '../bake/lightmaps';
 import { prefersReducedMotion } from '../interact';
 import { mat, plain, Panel, Cyl } from '../kit';
@@ -143,28 +141,18 @@ export default function Garments({
     });
   }, [count, width, seed]);
 
-  // Everything swings from the rail: a slow idle drift, and a livelier sway
-  // while the rack is under the pointer or in focus. Pivot is the hook, so
-  // the group's origin is lifted to the rail.
   const hangers = useRef<(THREE.Group | null)[]>([]);
   const still = useMemo(() => BAKE_EXPORT || prefersReducedMotion(), []);
-  const energy = useRef(0);
-  const serviceFor = (i: number) => Math.floor(i * SERVICES.length / items.length);
-  const interactive = useStudioUI(s => s.presented === 'rack' && !s.listOpen);
   useFrame(({ clock }, dt) => {
     if (still) return;
-    const ui = useStudioUI.getState();
-    const active = ui.hover === 'rack' || stopForView(useStudioView.getState().view) === 'rack';
-    energy.current += ((active ? 1 : 0) - energy.current) * (1 - Math.exp(-dt * 2.5));
-    const amp = 0.008 + 0.05 * energy.current;
+    const amp = 0.008;
     const t = clock.elapsedTime;
     items.forEach((g, i) => {
       const h = hangers.current[i];
       if (!h) return;
       const phase = i * 1.7;
       h.rotation.z = g.tilt + amp * Math.sin(t * 1.6 + phase);
-      const selected = interactive && !ui.panelHidden && serviceFor(i) === ui.service;
-      const tilt = amp * 0.6 * Math.sin(t * 1.1 + phase * 0.7) - (selected ? 0.32 : 0);
+      const tilt = amp * 0.6 * Math.sin(t * 1.1 + phase * 0.7);
       h.rotation.x = THREE.MathUtils.damp(h.rotation.x, tilt, 8, dt);
     });
   });
@@ -172,12 +160,7 @@ export default function Garments({
   return (
     <group>
       {items.map((g, i) => (
-        <group key={i} position={[0, railY, 0]}
-          onClick={interactive ? (event) => {
-            if (event.delta > 6) return;
-            event.stopPropagation();
-            useStudioUI.setState({ service: serviceFor(i), panelHidden: false });
-          } : undefined}>
+        <group key={i} position={[0, railY, 0]}>
           <Garment hang={(el) => (hangers.current[i] = el)} railY={0} z={z} {...g} />
         </group>
       ))}

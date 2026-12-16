@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { useEffect, useMemo } from 'react';
 import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
-import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, WARDROBE as WD, ENVELOPE as E, AVATAR, HALF_D } from './spec';
+import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, ENVELOPE as E, AVATAR } from './spec';
 import { useAmbience } from './ambience';
 import { useMobileFilm } from './mobileFilm';
 import { STOP_BY_ID, goToStop, useStop, useStudioUI, type StopId } from './stops';
@@ -39,12 +39,6 @@ const VOLUMES: Volume[] = [
     center: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.13, INSTANT_CAMERA[2]],
     size: [0.29, 0.25, 0.18],
     pin: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.26, INSTANT_CAMERA[2]],
-  },
-  {
-    id: 'rack',
-    center: [(WD.x0 + WD.x1) / 2, WD.railY / 2, -HALF_D + WD.depth / 2],
-    size: [WD.x1 - WD.x0, WD.railY, WD.depth + 0.02],
-    pin: [(WD.x0 + WD.x1) / 2, WD.railY - 0.42, -HALF_D + WD.depth * 0.8],
   },
   {
     id: 'feedback',

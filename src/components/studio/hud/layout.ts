@@ -7,7 +7,7 @@
 import type { StopId } from '../stops';
 
 /** Stops whose content lives in a side panel. Work plays on the monitor itself. */
-export const PANEL_STOPS: StopId[] = ['about', 'rack'];
+export const PANEL_STOPS: StopId[] = ['about'];
 
 /** Below this width the panel becomes a bottom sheet. */
 export const SHEET_BREAKPOINT = 900;

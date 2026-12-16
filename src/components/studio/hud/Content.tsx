@@ -11,7 +11,7 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { ArrowUpRight, Check, Copy, Mail, PenLine, Play, X } from 'lucide-react';
 import styles from './studio.module.css';
-import { PROFILE, SERVICES, FEEDBACK, goToStop, useStudioUI, type StopId } from '../stops';
+import { PROFILE, FEEDBACK, goToStop, useStudioUI, type StopId } from '../stops';
 import { REELS } from '../media';
 import { useMonitor } from '../monitor';
 
@@ -179,67 +179,7 @@ export function ArchiveContent() {
 }
 
 /* ------------------------------------------------------------------ */
-/* 04 Services                                                         */
-/* ------------------------------------------------------------------ */
-
-export function ServicesContent({ inIndex = false }: { inIndex?: boolean }) {
-  const [indexOpen, setIndexOpen] = useState(0);
-  const service = useStudioUI(s => s.service);
-  const open = inIndex ? indexOpen : service;
-  const buttons = useRef<(HTMLButtonElement | null)[]>([]);
-  useEffect(() => {
-    if (!inIndex && open >= 0) buttons.current[open]?.scrollIntoView({ block: 'nearest' });
-  }, [open, inIndex]);
-  return (
-    <>
-      <h2 className={styles.h} style={d(0)}>
-        Services
-      </h2>
-      <ul className={styles.services} style={d(2)}>
-        {SERVICES.map((s, i) => {
-          const isOpen = open === i;
-          return (
-            <li key={s.title} className={`${styles.service} ${isOpen ? styles.serviceOpen : ''}`}>
-              <button
-                type="button"
-                className={styles.serviceHead}
-                ref={el => { buttons.current[i] = el; }}
-                aria-expanded={isOpen}
-                onClick={() => {
-                  const next = isOpen ? -1 : i;
-                  if (inIndex) setIndexOpen(next);
-                  else useStudioUI.setState({ service: next });
-                }}
-              >
-                <span className={styles.serviceNum}>{String(i + 1).padStart(2, '0')}</span>
-                <span className={styles.serviceTitle}>{s.title}</span>
-                <span className={styles.servicePlus} aria-hidden="true" />
-              </button>
-              <div className={styles.serviceBody} aria-hidden={!isOpen}>
-                <div>
-                  <ul>
-                    {s.points.map((p) => (
-                      <li key={p}>{p}</li>
-                    ))}
-                  </ul>
-                </div>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      <button type="button" className={styles.cta} style={d(3)} onClick={() => {
-        if (inIndex) document.getElementById('index-contact')?.scrollIntoView({ block: 'start' });
-        else goToStop('contact');
-      }}>
-        Start a project <ArrowUpRight size={18} aria-hidden />
-      </button>
-    </>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* 06 Contact                                                          */
+/* 05 Contact                                                          */
 /* ------------------------------------------------------------------ */
 
 export function WriteButton({ inRoom = false }: { inRoom?: boolean }) {
@@ -299,5 +239,4 @@ export const CONTENT: Partial<Record<StopId, () => ReactNode>> = {
   work: () => <WorkContent />,
   about: () => <AboutContent />,
   archive: () => <ArchiveContent />,
-  rack: () => <ServicesContent />,
 };

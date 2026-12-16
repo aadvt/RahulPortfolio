@@ -15,9 +15,9 @@
 import { create } from 'zustand';
 import { useStudioView, type ViewId } from './views';
 import { REELS } from './media';
-import { MONITOR, BADGE, PHONE_REST, WARDROBE, ENVELOPE, HALF_D } from './spec';
+import { MONITOR, BADGE, PHONE_REST, ENVELOPE, HALF_D } from './spec';
 
-export type StopId = 'home' | 'about' | 'work' | 'archive' | 'rack' | 'feedback' | 'contact';
+export type StopId = 'home' | 'about' | 'work' | 'archive' | 'feedback' | 'contact';
 
 export type Stop = {
   id: StopId;
@@ -81,17 +81,8 @@ export const STOPS: Stop[] = [
     anchor: [...PHONE_REST],
   },
   {
-    id: 'rack',
-    code: '05',
-    title: 'Services',
-    object: 'The rack',
-    line: 'Four things I make, hung up like the rest of the wardrobe.',
-    view: 'rack',
-    anchor: [(WARDROBE.x0 + WARDROBE.x1) / 2, 1.4, -HALF_D + WARDROBE.depth * 0.5],
-  },
-  {
     id: 'contact',
-    code: '06',
+    code: '05',
     title: 'Contact',
     object: 'Envelope',
     line: 'Write a letter to Rahul.',
@@ -138,7 +129,6 @@ type UI = {
   /** Content follows the camera's arrival, not the navigation selection. */
   presented: StopId | null;
   writing: boolean;
-  service: number;
   /** The canvas has compiled and drawn its first frames. */
   sceneReady: boolean;
   /** The loader has lifted: the intro flight may start. */
@@ -165,7 +155,6 @@ type UI = {
 export const useStudioUI = create<UI>((set) => ({
   presented: null,
   writing: false,
-  service: 0,
   sceneReady: false,
   ready: false,
   failed: false,
@@ -206,45 +195,6 @@ export const PROFILE = {
   ],
   traits: ['Experimental', 'Editorial', 'Streetwear-forward', 'Motion-led'],
 };
-
-export const SERVICES = [
-  {
-    title: 'UI / UX Design',
-    points: [
-      'Wireframing and prototyping',
-      'Interface design for web and mobile apps',
-      'Usability testing and feedback analysis',
-      'Interaction design and micro-animations',
-    ],
-  },
-  {
-    title: 'Graphic Design',
-    points: [
-      'Logo and brand identity design',
-      'Social media graphics and ad creatives',
-      'Infographics and data visualisation',
-      'Custom illustrations and icons',
-    ],
-  },
-  {
-    title: 'Web Design',
-    points: [
-      'Responsive website design',
-      'Landing page design and optimisation',
-      'Webflow development and customisation',
-      'Website maintenance and updates',
-    ],
-  },
-  {
-    title: 'Branding',
-    points: [
-      'Brand strategy and identity development',
-      'Visual style guide creation',
-      'Typography and colour systems',
-      'Brand storytelling and messaging',
-    ],
-  },
-];
 
 export const ARCHIVE = [
   '/images/Images_1/IMG_0227.JPG',
