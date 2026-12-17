@@ -1710,9 +1710,7 @@
 }
 
 .phoneReelCredit span { font: 700 12px ui-monospace, monospace; }
-.phoneReelCredit h2 { margin: 6px 0 0; font-size: 24px; line-height: 1.15; }
 .phoneReel:last-child .phoneReelCredit { padding-bottom: calc(55px + max(16px, env(safe-area-inset-bottom))); }
-.phoneReel:has(.phoneReelPlayer) .phoneReelCredit h2 { animation: fadeUp 240ms var(--ease); }
 
 .phonePlayback {
   position: absolute;

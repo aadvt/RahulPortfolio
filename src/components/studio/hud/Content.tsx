@@ -35,11 +35,12 @@ export function WorkContent({ inIndex = false }: { inIndex?: boolean }) {
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img src={r.poster} alt="" loading="lazy" />
             <span>
-              <b>{r.client}</b>
+              <b>{String(i + 1).padStart(2, '0')}</b>
             </span>
             {inIndex && !failed ? (
               <button
                 type="button"
+                aria-label={`Play ${r.client}`}
                 onClick={() => {
                   setTrack(i);
                   goToStop('work');

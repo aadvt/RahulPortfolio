@@ -156,7 +156,6 @@ export default function MobileFilm() {
             {selected === index && <ActivePlayer film={film} muted={muted} setMuted={setMuted} />}
             <div className={styles.phoneReelCredit}>
               <span>{index + 1}/{REELS.length}</span>
-              <h2>{film.client}</h2>
             </div>
           </article>
         ))}

@@ -293,7 +293,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
       {/* ---------- title bar ---------- */}
       <header className="rmBar">
-        <span className="rmTitle">{reel.client}</span>
         <button type="button" className="rmExit" onClick={onSleep}>Back to room</button>
       </header>
 
@@ -307,6 +306,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
             {REELS.map((r, i) => (
               <button
                 key={r.id}
+                aria-label={`Play ${r.client}`}
                 className={`rmItem${i === track ? ' rmOn' : ''}`}
                 onClick={() => setTrack(i)}
               >
@@ -322,7 +322,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
                   )}
                 </span>
                 <span className="rmMeta">
-                  <b>{r.client}</b>
+                  <b>{String(i + 1).padStart(2, '0')}</b>
                 </span>
               </button>
             ))}
@@ -444,7 +444,7 @@ const CSS = /* css */ `
 
 .rmBar{flex:0 0 ${BAR_H}px;display:flex;align-items:center;gap:14px;padding:0 14px;
   background:linear-gradient(#191622,#111017);border-bottom:1px solid #241f30;}
-.rmTitle{font-size:12px;color:#f2efeb;letter-spacing:.08em;}
+.rmBar .rmExit{margin-left:auto;}
 .rmOS .rmExit{margin-left:auto;color:#f2efeb;padding:6px 12px;border:1px solid #605969;}
 .rmOS .rmExit:hover{border-color:#f2efeb;}
 
