@@ -1,10 +1,10 @@
 'use client';
 
 import Link from 'next/link';
-import { Camera, ChevronLeft, ChevronRight, Clapperboard, House, IdCard, Lightbulb, LightbulbOff, Mail, MessageCircle, PanelsTopLeft, Volume2, VolumeX, X } from 'lucide-react';
+import { Lightbulb, LightbulbOff, PanelsTopLeft, Volume2, VolumeX, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
-import { STOPS, STOP_BY_ID, goToStop, stepStop, useStop, useStudioUI, type StopId } from '../stops';
+import { STOPS, STOP_BY_ID, goToStop, stepStop, useStudioUI, type StopId } from '../stops';
 import { useMonitor } from '../monitor';
 import { useStudioView, VIEWS, DEBUG_VIEWS } from '../views';
 import { CONTENT, WriteButton } from './Content';
@@ -13,8 +13,6 @@ import { useAmbience } from '../ambience';
 import { setSoundOn, sfx } from '../sound';
 import { PrintStrip, useLightbox } from './Lightbox';
 import { usePhoneFocus } from '../mobileFilm';
-
-const icons = { home: House, about: IdCard, work: Clapperboard, archive: Camera, feedback: MessageCircle, contact: Mail };
 
 /** Flip the room's sound; called from a click or key, so audio may start. */
 function toggleSound() {
@@ -79,7 +77,6 @@ function Panel({ id }: { id: StopId }) {
 /* ------------------------------------------------------------------ */
 
 export default function StudioHud() {
-  const stop = useStop();
   const landed = useStudioUI((s) => s.landed);
   const presented = useStudioUI((s) => s.presented);
   const listOpen = useStudioUI((s) => s.listOpen);
@@ -171,38 +168,6 @@ export default function StudioHud() {
       {presented === 'contact' && <WriteButton inRoom />}
       {presented && <Panel key={presented} id={presented} />}
       {presented === 'archive' && <PrintStrip />}
-
-      {/* stop rail */}
-      <nav className={styles.nav} aria-label="Studio stops">
-        <button type="button" className={styles.navArrow} onClick={() => stepStop(-1)} aria-label="Previous stop">
-          <ChevronLeft size={18} aria-hidden="true" />
-        </button>
-        <ol className={styles.navList}>
-          {STOPS.map((s) => {
-            const Icon = icons[s.id];
-            return (
-            <li key={s.id} data-stop={s.id}>
-              <button
-                type="button"
-                className={`${styles.navItem} ${s.id === stop.id ? styles.navOn : ''}`}
-                aria-current={s.id === stop.id ? 'location' : undefined}
-                aria-label={s.title}
-                title={s.title}
-                onClick={() => goToStop(s.id)}
-                onPointerEnter={() => useStudioUI.getState().setHover(s.id === 'home' ? null : s.id)}
-                onPointerLeave={() => useStudioUI.getState().setHover(null)}
-              >
-                <Icon size={17} aria-hidden />
-                <span>{s.title}</span>
-              </button>
-            </li>
-            );
-          })}
-        </ol>
-        <button type="button" className={styles.navArrow} onClick={() => stepStop(1)} aria-label="Next stop">
-          <ChevronRight size={18} aria-hidden="true" />
-        </button>
-      </nav>
 
       {/* reference-sheet cameras, for build checks only */}
       {debug && (

@@ -162,7 +162,6 @@ export default function StudioRoom() {
   const vars = {
     '--panel-w': `${panelWidth(size.w)}px`,
     '--sheet-h': `${sheetHeight(size.h)}px`,
-    '--stop-count': STOPS.length,
   } as CSSProperties;
 
   return (

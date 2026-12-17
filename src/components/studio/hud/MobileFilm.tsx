@@ -155,8 +155,8 @@ export default function MobileFilm() {
             <img src={index === 0 ? film.poster : `/studio/reel/${film.id}.webp`} alt="" loading={index === selected ? 'eager' : 'lazy'} />
             {selected === index && <ActivePlayer film={film} muted={muted} setMuted={setMuted} />}
             <div className={styles.phoneReelCredit}>
-              <span>{film.client} · {index + 1}/{REELS.length}</span>
-              <h2>{film.name}</h2>
+              <span>{index + 1}/{REELS.length}</span>
+              <h2>{film.client}</h2>
             </div>
           </article>
         ))}

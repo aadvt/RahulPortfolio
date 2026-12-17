@@ -293,7 +293,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
       {/* ---------- title bar ---------- */}
       <header className="rmBar">
-        <span className="rmTitle">{reel.client} / {reel.name}</span>
+        <span className="rmTitle">{reel.client}</span>
         <button type="button" className="rmExit" onClick={onSleep}>Back to room</button>
       </header>
 
@@ -323,7 +323,6 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
                 </span>
                 <span className="rmMeta">
                   <b>{r.client}</b>
-                  <em>{r.name}</em>
                 </span>
               </button>
             ))}

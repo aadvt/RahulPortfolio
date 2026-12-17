@@ -20,6 +20,7 @@ export type ViewId =
   | 'bed'
   | 'bath'
   | 'archive'
+  | 'rack'
   | 'notes'
   | 'contact';
 
@@ -90,6 +91,8 @@ export const VIEWS: Record<ViewId, View> = {
     target: [INSTANT_CAMERA[0], INSTANT_CAMERA[1] + 0.095, INSTANT_CAMERA[2] + 0.12],
     fov: 39,
   },
+  /** Straight down the wardrobe bay, low enough that the rail sits in the upper third. */
+  rack: { label: 'Rack', position: [-0.5, 1.42, 1.05], target: [-0.54, 1.3, -HALF_D], fov: 47 },
   notes: {
     label: 'Client notes',
     position: [PX + 0.115, PY + 0.43, PZ + 0.35],

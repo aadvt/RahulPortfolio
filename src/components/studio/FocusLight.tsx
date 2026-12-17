@@ -35,6 +35,7 @@ const KEY: Record<StopId, { radius: number; intensity: number }> = {
   about: { radius: 0.16, intensity: 1.6 },
   archive: { radius: 0.3, intensity: 1.45 },
   feedback: { radius: 0.24, intensity: 2.2 },
+  rack: { radius: 1.3, intensity: 15 },
   contact: { radius: 0.29, intensity: 1.05 },
 };
 

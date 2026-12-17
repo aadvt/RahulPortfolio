@@ -14,10 +14,9 @@
 
 import { create } from 'zustand';
 import { useStudioView, type ViewId } from './views';
-import { REELS } from './media';
-import { MONITOR, BADGE, PHONE_REST, ENVELOPE, HALF_D } from './spec';
+import { MONITOR, BADGE, PHONE_REST, WARDROBE, ENVELOPE, HALF_D } from './spec';
 
-export type StopId = 'home' | 'about' | 'work' | 'archive' | 'feedback' | 'contact';
+export type StopId = 'home' | 'about' | 'work' | 'archive' | 'rack' | 'feedback' | 'contact';
 
 export type Stop = {
   id: StopId;
@@ -27,8 +26,6 @@ export type Stop = {
   title: string;
   /** What the object in the room is, for the hover label. */
   object: string;
-  /** One line under the title. */
-  line: string;
   view: ViewId;
   /** World point the focus light aims at and the hover label hangs from. */
   anchor: [number, number, number];
@@ -40,7 +37,6 @@ export const STOPS: Stop[] = [
     code: '00',
     title: 'Studio',
     object: 'The room',
-    line: 'Rahul is a digital designer and art director working across film, identity and motion.',
     view: 'hero',
     anchor: [0, 1.2, 0],
   },
@@ -49,7 +45,6 @@ export const STOPS: Stop[] = [
     code: '01',
     title: 'About',
     object: 'Studio ID',
-    line: 'Digital designer and art director building image-led stories.',
     view: 'badge',
     anchor: [BADGE.x, BADGE.y, BADGE.z],
   },
@@ -58,7 +53,6 @@ export const STOPS: Stop[] = [
     code: '02',
     title: 'Work',
     object: 'Monitor',
-    line: `${REELS.length} campaign films. Click the screen to roll the reel.`,
     view: 'monitor',
     anchor: [MONITOR.x, MONITOR.y, MONITOR.z + MONITOR.face],
   },
@@ -67,7 +61,6 @@ export const STOPS: Stop[] = [
     code: '03',
     title: 'Photos',
     object: 'Instant camera',
-    line: 'Printed stills from the campaign films.',
     view: 'archive',
     anchor: [-0.54, 2.02, -HALF_D + 0.6],
   },
@@ -76,16 +69,22 @@ export const STOPS: Stop[] = [
     code: '04',
     title: 'Notes',
     object: 'Desk phone',
-    line: 'Feedback from clients and collaborators.',
     view: 'notes',
     anchor: [...PHONE_REST],
   },
   {
-    id: 'contact',
+    id: 'rack',
     code: '05',
+    title: 'Services',
+    object: 'The rack',
+    view: 'rack',
+    anchor: [(WARDROBE.x0 + WARDROBE.x1) / 2, 1.4, -HALF_D + WARDROBE.depth * 0.5],
+  },
+  {
+    id: 'contact',
+    code: '06',
     title: 'Contact',
     object: 'Envelope',
-    line: 'Write a letter to Rahul.',
     view: 'contact',
     anchor: [ENVELOPE.x, ENVELOPE.y, ENVELOPE.z],
   },
@@ -129,6 +128,7 @@ type UI = {
   /** Content follows the camera's arrival, not the navigation selection. */
   presented: StopId | null;
   writing: boolean;
+  service: number;
   /** The canvas has compiled and drawn its first frames. */
   sceneReady: boolean;
   /** The loader has lifted: the intro flight may start. */
@@ -155,6 +155,7 @@ type UI = {
 export const useStudioUI = create<UI>((set) => ({
   presented: null,
   writing: false,
+  service: 0,
   sceneReady: false,
   ready: false,
   failed: false,
@@ -183,18 +184,19 @@ useStudioView.subscribe((s, prev) => {
 export const PROFILE = {
   name: 'Rahul T D',
   handle: 'l1lRED',
-  role: 'Digital Designer & Art Director',
+  role: 'Filmmaker & Video Editor',
   since: '2024',
   status: 'Available for freelance & contract',
   email: 'Rahulcdf17@gmail.com',
   instagram: { handle: '@l1llred', url: 'https://www.instagram.com/l1llred' },
   portrait: '/images/IMG_5775.PNG',
-  intro: [
-    'Digital designer building image-led product stories.',
-    'I cut campaign films and design visual identities, from the first storyboard to the final frame.',
-  ],
-  traits: ['Experimental', 'Editorial', 'Streetwear-forward', 'Motion-led'],
 };
+
+export const SERVICES = [
+  { title: 'Filming', points: ['On-location shoots and studio filming.'] },
+  { title: 'Editing', points: ['Cuts, pacing, sound and colour.'] },
+  { title: 'VFX', points: ['Compositing, tracking and cleanup.'] },
+];
 
 export const ARCHIVE = [
   '/images/Images_1/IMG_0227.JPG',
@@ -212,24 +214,7 @@ export const ARCHIVE = [
   '/images/IMG_6471.jpg',
 ];
 
-export const FEEDBACK = [
-  {
-    name: 'Dr. Red',
-    avatar: '/images/feedback/dr-red.png',
-    quote:
-      'Creative, adaptable, and always improving. His editing has become increasingly refined and professional, making him a valuable asset to any project.',
-  },
-  {
-    name: 'TFOX',
-    avatar: '/images/feedback/honey-k.png',
-    quote: 'Smooth transitions, perfect timing, and incredible energy. His edits keep viewers engaged from start to finish.',
-  },
-  {
-    name: 'Honey K',
-    avatar: '/images/feedback/tfox.png',
-    quote: 'The attention to detail in every edit is what stands out most. Every project feels thoughtful and well-crafted.',
-  },
-];
+export { reviews as FEEDBACK } from '../../../components/reviews';
 
 // Dev-only handle for the offline render script and console debugging.
 if (process.env.NODE_ENV !== 'production' && typeof window !== 'undefined') {

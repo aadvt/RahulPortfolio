@@ -892,8 +892,8 @@ export function badgeTexture(): THREE.CanvasTexture {
     ctx.fillText(NAME, PAD + 1.4, 569);
 
     /* ---- scratched lettering under the name ---- */
-    scratch('DIGITAL DESIGNER', PAD, 614, 30, rnd);
-    scratch('& ART DIRECTOR', PAD, 650, 30, rnd);
+    scratch('FILMMAKER', PAD, 614, 30, rnd);
+    scratch('& VIDEO EDITOR', PAD, 650, 30, rnd);
 
     /* ---- barcode + footer ---- */
     let bx = PAD;

@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from 'react';
 import styles from './studio.module.css';
 import { useMobileFilm } from '../mobileFilm';
 import { STOPS, STOP_BY_ID, goToStop, useStudioUI, useStop, type StopId } from '../stops';
-import { WorkContent, AboutContent, ArchiveContent, FeedbackContent, ContactContent } from './Content';
+import { WorkContent, AboutContent, ArchiveContent, ServicesContent, FeedbackContent, ContactContent } from './Content';
 
 /** Room left above a section after a jump, clear of the fixed close button. */
 const JUMP_OFFSET = 84;
@@ -24,6 +24,7 @@ const SECTIONS: { id: StopId; render: () => React.ReactNode }[] = [
   { id: 'work', render: () => <WorkContent inIndex /> },
   { id: 'archive', render: () => <ArchiveContent /> },
   { id: 'feedback', render: () => <FeedbackContent /> },
+  { id: 'rack', render: () => <ServicesContent inIndex /> },
   { id: 'contact', render: () => <ContactContent /> },
 ];
 
