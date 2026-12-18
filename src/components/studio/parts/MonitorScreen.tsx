@@ -22,7 +22,7 @@ import { MONITOR as MON, C } from '../spec';
 import { plain, glow, Slab } from '../kit';
 import { screenTexture } from '../textures';
 import { useMedia } from '../MediaProvider';
-import { embedSrc } from '../media';
+import { embedSrc, type Reel } from '../media';
 import { useMonitor } from '../monitor';
 import { useStudioView } from '../views';
 import { useStudioUI } from '../stops';
@@ -88,7 +88,7 @@ export function useVimeoSdk(active: boolean) {
 const PX_W = 1474;
 const PX_H = 600;
 const BAR_H = 36;
-const CTL_H = 174;
+const CTL_H = 242;
 const SIDE_W = 255;
 const INSPECT_W = 220;
 
@@ -113,6 +113,128 @@ const clock = (s: number) => {
   const m = Math.floor(s / 60);
   return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
 };
+
+const timecode = (s: number) => {
+  const cs = Math.floor(Math.max(0, Number.isFinite(s) ? s : 0) * 100);
+  return [Math.floor(cs / 360000), Math.floor(cs / 6000) % 60, Math.floor(cs / 100) % 60]
+    .map(n => String(n).padStart(2, '0')).join(':') + '.' + String(cs % 100).padStart(2, '0');
+};
+
+// Vimeo's iframe doesn't expose its audio samples. This is a visual track
+// texture, not a measured waveform of the film.
+const AUDIO_PATTERN = Array.from({ length: 220 }, (_, i) => {
+  const h = 2 + Math.abs(Math.sin(i * 1.24) * Math.cos(i * 0.31) * Math.sin(i * 0.053 + 0.5)) * 17;
+  return `M${i * 2} ${20 - h}v${h * 2}`;
+}).join('');
+
+function SequenceTimeline({
+  reels, track, time, duration, playing, muted, onTrack, onSeek, onScrub, onMute,
+}: {
+  reels: Reel[];
+  track: number;
+  time: number;
+  duration: number;
+  playing: boolean;
+  muted: boolean;
+  onTrack: (i: number) => void;
+  onSeek: (seconds: number) => void;
+  onScrub: (active: boolean) => void;
+  onMute: () => void;
+}) {
+  const reel = reels[track];
+  const length = duration > 0 && Number.isFinite(duration) ? duration : 0;
+  const interval = [1, 2, 5, 10, 15, 30, 60, 120, 300].find(s => s * 8 >= length) ?? Math.ceil(length / 8 / 60) * 60;
+  // Show a neutral 60-second ruler while the player's duration is loading.
+  const tick = length ? interval : 10;
+  const extent = length ? Math.ceil(length / tick) * tick : 60;
+  const divisions = Math.round(extent / tick);
+  const ranges = length ? Array.from({ length: divisions }, (_, i) => ({
+    start: i * tick,
+    end: Math.min(length, (i + 1) * tick),
+  })).filter(range => range.end > range.start) : [{ start: 0, end: extent }];
+  const clipWidth = length ? Math.min(100, length / extent * 100) : 100;
+  const head = Math.max(0, Math.min(100, time / extent * 100));
+  const number = (i: number) => String(i + 1).padStart(2, '0');
+  const seek = (value: number) => {
+    if (length) onSeek(Math.min(length, Math.max(0, value)));
+  };
+  return (
+    <div className="rmSequence" aria-label="Editing timeline">
+      <div className="rmSequenceBar">
+        <span className="rmSequenceLabel">Timeline</span>
+        <div className="rmSequenceTabs" role="group" aria-label="Film sequences">
+          {reels.map((film, i) => (
+            <button type="button" key={film.id} aria-pressed={track === i} aria-label={`Switch to film ${i + 1}`}
+              onClick={() => onTrack(i)}>
+              <img src={film.poster} alt="" draggable={false} />
+              <span>Sequence {number(i)}</span>
+            </button>
+          ))}
+        </div>
+        <output className="rmTimecode" aria-label="Current time">{timecode(time)}</output>
+      </div>
+      <div className="rmSequenceGrid">
+        <div className="rmTrackHeader rmRulerHeader"><span>{playing ? 'PLAY' : 'STOP'}</span><b>{length ? clock(length) : '--:--'}</b></div>
+        <div className="rmTrackHeader"><b>V2</b><span>Motion</span></div>
+        <div className="rmTrackHeader rmTrackSelected"><b>V1</b><span>Video</span></div>
+        <div className="rmTrackHeader"><b>A1</b><span>Audio</span>
+          <button type="button" aria-label={muted ? 'Unmute film audio' : 'Mute film audio'} aria-pressed={muted}
+            className={muted ? 'rmTrackMuted' : ''} onClick={onMute}>M</button>
+        </div>
+        <div className="rmTrackHeader"><b>A2</b><span>Audio</span></div>
+        <div className="rmTrackArea" style={{ '--tick-width': `${100 / divisions}%` } as React.CSSProperties}>
+          <div className="rmTimeRuler">
+            {Array.from({ length: divisions + 1 }, (_, i) => (
+              <span key={i} style={{ left: `${i / divisions * 100}%` }}>{clock(i * tick)}</span>
+            ))}
+            <input type="range" aria-label="Timeline seek" min={0} max={extent} step={0.01}
+              value={Math.min(time, extent)} disabled={!length}
+              onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); onScrub(true); }}
+              onPointerUp={() => onScrub(false)} onPointerCancel={() => onScrub(false)}
+              onBlur={() => onScrub(false)} onChange={e => seek(Number(e.target.value))} />
+          </div>
+          <div className="rmLane">
+            <div className="rmEffectRegion" style={{ width: `${clipWidth}%` }}>
+              <span>fx</span> Motion <span className="rmEffectValue">{reel.rotate ? `Rotation ${reel.rotate}°` : 'Scale 100%'}</span>
+            </div>
+          </div>
+          <div className="rmLane">
+            <div className="rmVideoRegion" style={{ width: `${clipWidth}%` }}>
+              <div className="rmRegionTitle"><b>Film {number(track)}</b><span>{length ? clock(length) : '–:––'}</span></div>
+              <div className="rmFilmstrip">
+                {ranges.map(({ start, end }, i) => (
+                  <button type="button" key={start} disabled={!length} style={{ flex: end - start }}
+                    aria-label={`Jump to ${clock(start)}`} title={`Seek to ${clock(start)}`}
+                    aria-current={time >= start && (time < end || i === ranges.length - 1) ? 'true' : undefined}
+                    onClick={() => seek(start)}>
+                    <img src={reel.poster} alt="" draggable={false} />
+                    <span>{clock(start)}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+          <div className="rmLane">
+            <div className="rmAudioRegion" data-muted={muted} style={{ width: `${clipWidth}%` }} title="Audio track (illustrative waveform)">
+              <span>Audio {number(track)}</span>
+              <svg viewBox="0 0 440 40" preserveAspectRatio="none" aria-hidden="true">
+                <path d="M0 20H440" className="rmWaveBase" />
+                <path d={AUDIO_PATTERN} />
+              </svg>
+            </div>
+          </div>
+          <div className="rmLane rmEmptyLane" />
+          <div className="rmPlayhead" style={{ left: `${head}%` }} aria-hidden="true"><i /></div>
+        </div>
+      </div>
+      <div className="rmSequenceFoot">
+        <span>00:00:00</span>
+        <div className="rmSequenceOverview"><i style={{ width: `${clipWidth}%` }} /><b style={{ left: `${head}%` }} /></div>
+        <span>{timecode(extent)}</span>
+      </div>
+    </div>
+  );
+}
 
 function ReelPlayer({ onSleep }: { onSleep: () => void }) {
   const { reels: REELS } = useMedia();
@@ -144,10 +266,10 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
   live.current = { playing, volume, muted, loop, track, time, duration };
 
   const scrubbing = useRef(false);
-  const first = useRef(true);
   // Whatever was selected last time the desk was visited. Frozen at mount so
   // the iframe's src never changes — swapping it would tear the SDK off.
   const booted = useRef(track).current;
+  const loadedTrack = useRef(booted);
 
   /* ---- attach the SDK to the iframe, once ---- */
   useEffect(() => {
@@ -155,6 +277,9 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
     const w = window as unknown as { Vimeo: VimeoGlobal };
     const p = new w.Vimeo.Player(iframeRef.current);
     playerRef.current = p;
+    p.getDuration().then(d => {
+      if (playerRef.current === p && live.current.track === booted) setDuration(d);
+    }).catch(() => {});
 
     p.on('play', () => { setPlaying(true); setStarted(true); });
     p.on('pause', () => setPlaying(false));
@@ -181,26 +306,29 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
   /* ---- swapping reels keeps the same iframe, so the SDK stays attached ---- */
   useEffect(() => {
-    if (first.current) {
-      first.current = false; // the iframe already booted on REELS[track]
-      return;
-    }
+    if (loadedTrack.current === track) return;
     setStarted(false);
     setDelayed(false);
-    const p = playerRef.current;
-    if (!p) return;
+    setPlaying(false);
     setTime(0);
     setDuration(0);
     setBuffered(0);
+    const p = playerRef.current;
+    if (!p) return;
+    loadedTrack.current = track;
+    let cancelled = false;
     p.loadVideo(REELS[track].id)
       .then(async () => {
+        if (cancelled) return;
         await p.setMuted(live.current.muted);
         await p.setVolume(live.current.muted ? 0 : live.current.volume);
+        if (cancelled) return;
         await p.play().catch(() => {});
-        p.getDuration().then(setDuration).catch(() => {});
+        p.getDuration().then(d => { if (!cancelled) setDuration(d); }).catch(() => {});
       })
       .catch(() => {});
-  }, [track]);
+    return () => { cancelled = true; };
+  }, [track, sdk, REELS]);
 
   /* ---- transport ---- */
   const toggle = useCallback(() => {
@@ -245,6 +373,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
     const onKey = (e: KeyboardEvent) => {
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if (e.key === ' ' && t?.closest('button, a')) return;
       switch (e.key) {
         case ' ':
         case 'k':
@@ -287,6 +416,11 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
   const reel = REELS[track];
   const pct = duration ? (time / duration) * 100 : 0;
+  const seekTo = (seconds: number) => {
+    const next = Math.max(0, Math.min(duration, seconds));
+    setTime(next);
+    playerRef.current?.setCurrentTime(next).catch(() => {});
+  };
 
   return (
     <div className="rmOS" onPointerDown={(e) => e.stopPropagation()}>
@@ -369,18 +503,8 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
       {/* ---------- transport ---------- */}
       <footer className="rmCtl">
-        <div className="rmTimelineHead">Timeline <span>Sequence {String(track + 1).padStart(2, '0')}</span><span>{clock(time)}</span></div>
-        <div className="rmTimeline">
-          <div className="rmRuler">{Array.from({length: 7}, (_, i) => <span key={i}>{clock((duration || 60) * i / 6)}</span>)}</div>
-          <div className="rmTracks">
-            <span>V1</span><div className="rmClips">
-              {REELS.map((film, i) => <button type="button" key={film.id} aria-pressed={i === track} aria-label={`Switch to film ${i + 1}`} onClick={() => setTrack(i)}>
-                <img src={film.poster} alt="" /><b>Film {String(i + 1).padStart(2,'0')}</b>
-              </button>)}
-            </div>
-            <span>A1</span><div className="rmAudioTrack">{REELS.map((film,i)=><button type="button" key={film.id} aria-label={`Select film ${i+1}`} aria-pressed={i===track} onClick={()=>setTrack(i)}><span>Audio {i+1}</span></button>)}</div>
-          </div>
-        </div>
+        <SequenceTimeline reels={REELS} track={track} time={time} duration={duration} playing={playing} muted={muted}
+          onTrack={setTrack} onSeek={seekTo} onScrub={active => { scrubbing.current = active; }} onMute={toggleMute} />
         <div className="rmSeek">
           <span className="rmBuf" style={{ width: `${buffered * 100}%` }} />
           <span className="rmPlay" style={{ width: `${pct}%` }} />
@@ -391,13 +515,11 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
             step={0.05}
             value={Math.min(time, duration || 0)}
             aria-label="Seek"
-            onPointerDown={() => (scrubbing.current = true)}
+            onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); scrubbing.current = true; }}
             onPointerUp={() => (scrubbing.current = false)}
-            onChange={(e) => {
-              const v = Number(e.target.value);
-              setTime(v);
-              playerRef.current?.setCurrentTime(v).catch(() => {});
-            }}
+            onPointerCancel={() => (scrubbing.current = false)}
+            onBlur={() => (scrubbing.current = false)}
+            onChange={e => seekTo(Number(e.target.value))}
           />
         </div>
 
@@ -574,17 +696,65 @@ const CSS = /* css */ `
 .rmValue{font-size:13px;}
 .rmValue span{color:#73b4f5;}
 .rmTheatre .rmInspector{display:none;}
-.rmCtl{background:#292a2d;padding:4px 8px;border-top:3px solid #111;}
-.rmTimelineHead{display:flex;gap:24px;font-size:14px;padding:3px 6px;background:#38393c;}
-.rmTimelineHead span:last-child{margin-left:auto;color:#76baff;}
-.rmTimeline{padding:4px 6px;}
-.rmRuler{display:flex;justify-content:space-between;margin-left:40px;color:#9da0a5;font:12px monospace;border-bottom:1px solid #696b70;padding-bottom:4px;}
-.rmTracks{display:grid;grid-template-columns:34px 1fr;gap:3px 6px;align-items:center;font-size:13px;}
-.rmClips,.rmAudioTrack{display:flex;gap:3px;min-width:0;}
-.rmClips button,.rmAudioTrack button{flex:1;min-width:0;background:#375978;border:1px solid #7593b1;display:flex;align-items:center;gap:6px;text-align:left;border-radius:2px;color:#e4ebf1;font-size:13px;overflow:hidden;}
-.rmClips button img{width:52px;height:24px;object-fit:cover;}
-.rmAudioTrack button{background:#345a4c;border-color:#567864;padding:3px 6px;font-size:11px;}
-.rmClips button[aria-pressed=true],.rmAudioTrack button[aria-pressed=true]{border-color:#d6eaff;background:#487eac;}
+.rmCtl{background:#292a2d;padding:3px 8px;border-top:3px solid #111;}
+.rmSequence{border:1px solid #111;background:#202123;--track-rows:24px 26px 42px 34px 20px;}
+.rmSequenceBar{height:30px;display:flex;align-items:center;gap:10px;background:#333437;overflow:hidden;}
+.rmSequenceLabel{font-size:13px;color:#e1e2e4;padding:0 10px;}
+.rmSequenceTabs{display:flex;height:100%;gap:2px;flex:1;min-width:0;}
+.rmSequenceTabs button{display:flex;align-items:center;gap:6px;flex:1;min-width:0;justify-content:center;font-size:13px;background:#27282b;color:#aeb1b7;border-bottom:2px solid transparent;}
+.rmSequenceTabs button img{width:31px;height:20px;object-fit:cover;}
+.rmSequenceTabs button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rmSequenceTabs button:hover{background:#40444b;color:#fff;}
+.rmSequenceTabs button[aria-pressed=true]{background:#414852;border-bottom-color:#68b4ff;color:#fff;}
+.rmTimecode{font:600 16px/1 ui-monospace,monospace;color:#81c1ff;font-variant-numeric:tabular-nums;padding:0 12px;}
+.rmSequenceGrid{display:grid;grid-template-columns:118px minmax(0,1fr);grid-template-rows:var(--track-rows);}
+.rmTrackHeader{grid-column:1;display:flex;align-items:center;gap:7px;padding:0 7px;background:#303135;border-right:1px solid #111;border-bottom:1px solid #151619;font-size:12px;}
+.rmTrackHeader b{font-size:12px;color:#c5c8cd;padding:3px 5px;border:1px solid #4c4e52;border-radius:2px;}
+.rmTrackHeader span{color:#a9adb1;}
+.rmTrackHeader .rmTrackMuted{color:#f5cf7b;background:#4d442e;border-color:#99874d;}
+.rmTrackHeader button{width:22px;height:20px;border:1px solid #55595d;border-radius:2px;margin-left:auto;font:600 12px Arial;}
+.rmTrackHeader button:hover{background:#52555a;color:#fff;}
+.rmTrackSelected b{background:#3b6d9e;border-color:#588ebd;color:#fff;}
+.rmRulerHeader{font:11px/1 monospace;justify-content:space-between;background:#292b2e;}
+.rmRulerHeader b{color:#80bdff;border:none;padding:0;}
+.rmTrackArea{grid-column:2;grid-row:1 / 6;display:grid;grid-template-rows:var(--track-rows);position:relative;overflow:hidden;
+  background-color:#25272a;background-image:linear-gradient(to right,#47494c 1px,transparent 1px);background-size:var(--tick-width) 100%;}
+.rmTimeRuler{position:relative;overflow:hidden;border-bottom:1px solid #686b6f;background-color:#35373a;
+  background-image:linear-gradient(90deg,#94989c 1px,transparent 1px),linear-gradient(90deg,#72767b 1px,transparent 1px);
+  background-size:var(--tick-width) 8px,calc(var(--tick-width) / 5) 4px;background-position:left bottom;background-repeat:repeat-x;}
+.rmTimeRuler span{position:absolute;top:3px;translate:-50% 0;color:#c1c4c8;font:11px/1 monospace;white-space:nowrap;}
+.rmTimeRuler span:first-child{translate:3px 0;}
+.rmTimeRuler span:nth-last-child(2){translate:calc(-100% - 3px) 0;}
+.rmTimeRuler input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize;}
+.rmTimeRuler input:disabled{cursor:default;}
+.rmTimeRuler:focus-within{outline:1px solid #5baeff;outline-offset:-1px;}
+.rmLane{border-bottom:1px solid #141518;min-width:0;overflow:hidden;padding:2px 0;}
+.rmEffectRegion,.rmVideoRegion,.rmAudioRegion{height:100%;overflow:hidden;border-radius:2px;border:1px solid;min-width:0;}
+.rmEffectRegion{display:flex;align-items:center;gap:8px;background:#67597e;border-color:#9788ad;color:#f0edf5;padding:0 7px;font-size:12px;white-space:nowrap;}
+.rmEffectRegion>span:first-child{font-style:italic;font-weight:bold;padding-right:8px;border-right:1px solid #ab9dbf;}
+.rmEffectValue{margin-left:auto;color:#ddd3e9;}
+.rmVideoRegion{display:flex;flex-direction:column;background:#2f537c;border-color:#77a0c8;}
+.rmRegionTitle{display:flex;align-items:center;justify-content:space-between;gap:12px;font:12px/1.2 Arial;padding:1px 6px;color:#e1edf9;background:#456d96;}
+.rmRegionTitle b{font-weight:600;white-space:nowrap;}
+.rmFilmstrip{flex:1;min-height:0;display:flex;gap:1px;overflow:hidden;background:#172f47;}
+.rmFilmstrip button{min-width:0;display:flex;align-items:center;gap:5px;overflow:hidden;background:#3c6287;color:#e5f0fa;font:10px/1 monospace;text-align:left;}
+.rmFilmstrip button img{width:34px;height:100%;object-fit:cover;opacity:.85;flex:none;}
+.rmFilmstrip button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.rmFilmstrip button[aria-current=true]{background:#5a89b6;}
+.rmFilmstrip button:enabled:hover{background:#78a9d7;color:#101c2b;}
+.rmFilmstrip button:disabled{cursor:default;}
+.rmAudioRegion{position:relative;background:#285c4e;border-color:#5d9482;display:flex;flex-direction:column;}
+.rmAudioRegion span{padding:1px 6px;font:11px/1 Arial;color:#b9ead7;background:#397463;white-space:nowrap;}
+.rmAudioRegion svg{flex:1;width:100%;min-height:0;display:block;stroke:#a1dcca;stroke-width:1;fill:none;}
+.rmAudioRegion svg .rmWaveBase{stroke:#6fba9e;stroke-width:.5;}
+.rmAudioRegion[data-muted=true] svg{opacity:.55;}
+.rmEmptyLane{background:#ffffff03;}
+.rmPlayhead{position:absolute;top:0;bottom:0;width:1px;background:#62b6ff;box-shadow:0 0 1px #a4dcff;pointer-events:none;z-index:2;}
+.rmPlayhead i{position:absolute;top:13px;left:-4px;width:9px;height:11px;background:#69baff;clip-path:polygon(0 0,100% 0,100% 65%,50% 100%,0 65%);}
+.rmSequenceFoot{height:15px;display:flex;gap:8px;padding:3px 5px;align-items:center;background:#18191b;color:#8a8d90;font:10px/1 monospace;}
+.rmSequenceOverview{height:7px;flex:1;position:relative;border:1px solid #55575c;background:#222328;}
+.rmSequenceOverview i{height:100%;display:block;background:#435d75;}
+.rmSequenceOverview b{position:absolute;top:-2px;bottom:-2px;width:1px;background:#76c2ff;}
 .rmSeek{height:12px;}.rmRow{margin-top:1px;}.rmKeys button{height:23px;border-radius:2px;}
 
 `;

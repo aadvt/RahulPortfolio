@@ -166,7 +166,7 @@ export default function StudioRoom() {
 
   return (
     <div className={styles.root} style={vars}>
-      <div className={styles.canvas} aria-hidden="true">
+      <div className={styles.canvas}>
         {gl && mount && !failed && (lighting === 'baked' || lighting === 'realtime') && (
           <CanvasBoundary>
             <StudioCanvas messageAnchor={messageAnchor} />

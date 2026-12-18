@@ -145,6 +145,7 @@ export default function StudioCanvas({ messageAnchor }: { messageAnchor: RefObje
       gl={{ antialias: lite, // phones have no composer, so let the browser multisample
          powerPreference: 'high-performance', stencil: false }}
       onCreated={({ gl, scene, camera }) => {
+        gl.domElement.setAttribute('aria-hidden', 'true');
         gl.toneMapping = THREE.ACESFilmicToneMapping;
         gl.toneMappingExposure = 1.15;
         gl.shadowMap.type = THREE.PCFShadowMap;
