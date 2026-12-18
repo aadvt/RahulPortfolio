@@ -3,7 +3,7 @@
 import type React from 'react';
 import { useRef, useMemo, useCallback, useState, useEffect } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
+import { useMediaTextures } from '../src/components/studio/useMediaTextures';
 import * as THREE from 'three';
 
 type ImageItem = string | { src: string; alt?: string };
@@ -250,7 +250,7 @@ function GalleryScene({
 	);
 
 	// Load textures
-	const textures = useTexture(normalizedImages.map((img) => img.src));
+	const textures = useMediaTextures(normalizedImages.map((img) => img.src));
 
 	// Create materials pool — lightweight passthrough on mobile
 	const materials = useMemo(

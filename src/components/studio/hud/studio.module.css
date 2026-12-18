@@ -1296,7 +1296,16 @@
 /* Small screens                                                       */
 /* ------------------------------------------------------------------ */
 
-.greeting, .swipeLabel { display: none; }
+.swipeLabel { display: none; }
+.musicPanel {
+  position: absolute; right: 0; top: 54px; width: min(360px, calc(100vw - 32px));
+  background: #18181a; color: #eee; border: 1px solid #555; padding: 12px;
+  border-radius: 8px; pointer-events: auto; z-index: 20; font: 14px/1.4 var(--body);
+}
+.musicPanel > div { display:flex; justify-content:space-between; align-items:center; padding-bottom:8px; }
+.musicPanel button { width:32px; height:32px; display:grid; place-items:center; }
+.musicPanel iframe { border:0; width:100%; height:352px; max-height:60dvh; display:block; }
+.musicPanel a { display:block; color:#eee; padding-top:8px; }
 
 .tourCue {
   position: absolute;
@@ -1337,7 +1346,6 @@
   .tourCue { top: 66%; }
 }
 
-@media (max-width: 899px) and (orientation: portrait) {
   .greeting {
     position: absolute;
     display: block;
@@ -1387,6 +1395,13 @@
     filter: drop-shadow(0 1px 1px rgb(255 255 255 / 60%));
     animation: drawPointer 660ms ease-out 250ms both;
   }
+@media (min-width: 900px), (orientation: landscape) {
+  .greeting { width: 130px; height: 86px; color: #fff9ed; filter: drop-shadow(0 2px 3px #000); }
+  .greeting[data-lit=true] { color: #fff9ed; }
+  .greeting button { font-size: 18px; }
+  .greeting strong { font-size: 48px; }
+}
+@media (max-width: 899px) and (orientation: portrait) {
   .tourCue { top: 76%; }
 }
 

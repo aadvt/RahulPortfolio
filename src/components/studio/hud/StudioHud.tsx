@@ -1,7 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Lightbulb, LightbulbOff, PanelsTopLeft, Volume2, VolumeX, X } from 'lucide-react';
+import { Lightbulb, LightbulbOff, PanelsTopLeft, Volume2, VolumeX, Music2, X } from 'lucide-react';
+import { useMedia } from '../MediaProvider';
+import { playlistId } from '../catalog';
 import { useEffect, useState } from 'react';
 import styles from './studio.module.css';
 import { STOPS, STOP_BY_ID, goToStop, stepStop, useStudioUI, type StopId } from '../stops';
@@ -46,6 +48,25 @@ function RoomControls() {
       </button>
     </>
   );
+}
+
+function RoomMusic() {
+  const { playlist } = useMedia();
+  const id = playlistId(playlist);
+  const [open, setOpen] = useState(false);
+  const view = useStudioView(s => s.view);
+  const index = useStudioUI(s => s.listOpen);
+  const available = view !== 'monitor' && !index;
+  useEffect(() => { if (!available) setOpen(false); }, [available]);
+  if (!id || !available) return null;
+  return <>
+    <button type="button" className={styles.hudButton} title="Rahul's playlist" aria-label="Rahul's playlist" aria-expanded={open} onClick={()=>setOpen(!open)}><Music2 size={17}/></button>
+    {open && <div className={styles.musicPanel}>
+      <div><span>Rahul's playlist</span><button type="button" aria-label="Stop music and close playlist" onClick={()=>setOpen(false)}><X size={18}/></button></div>
+      <iframe title="Rahul's Spotify playlist" src={`https://open.spotify.com/embed/playlist/${id}`} allow="autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture" loading="lazy"/>
+      <a href={`https://open.spotify.com/playlist/${id}`} target="_blank" rel="noreferrer">Open in Spotify</a>
+    </div>}
+  </>;
 }
 
 function Panel({ id }: { id: StopId }) {
@@ -139,6 +160,7 @@ export default function StudioHud() {
 
         <div className={styles.topRight}>
           <RoomControls />
+          <RoomMusic />
           <button
             type="button"
             className={styles.hudButton}

@@ -11,7 +11,8 @@ import { useEffect, useRef } from 'react';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { create } from 'zustand';
 import styles from './studio.module.css';
-import { PRINTS } from '../media';
+import { printSlots } from '../catalog';
+import { useMedia } from '../MediaProvider';
 
 type Store = { latest: number; index: number | null; open: (i: number) => void; close: () => void; step: (d: number) => void };
 
@@ -20,10 +21,11 @@ export const useLightbox = create<Store>((set) => ({
   index: null,
   open: (index) => set({ index }),
   close: () => set({ index: null }),
-  step: (d) => set((s) => (s.index === null ? s : { index: (s.index + d + PRINTS.length) % PRINTS.length })),
+  step: (d) => set((s) => (s.index === null ? s : { index: (s.index + d + printSlots.length) % printSlots.length })),
 }));
 
 export function PrintStrip() {
+  const { prints: PRINTS } = useMedia();
   const latest = useLightbox(s => s.latest);
   const open = useLightbox(s => s.open);
   return (
@@ -39,6 +41,7 @@ export function PrintStrip() {
 }
 
 export default function Lightbox() {
+  const { prints: PRINTS } = useMedia();
   const index = useLightbox((s) => s.index);
   const close = useLightbox((s) => s.close);
   const step = useLightbox((s) => s.step);

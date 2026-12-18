@@ -1,12 +1,13 @@
 'use client';
 
 import { Suspense, useEffect, useMemo, useRef } from 'react';
-import { useGLTF, useTexture } from '@react-three/drei';
+import { useGLTF } from '@react-three/drei';
 import { useFrame } from '@react-three/fiber';
 import { CanvasTexture, MathUtils, SRGBColorSpace, type Group, type MeshBasicMaterial } from 'three';
 import { PHONE_RAISED, useMobileFilm } from '../mobileFilm';
 import { PHONE_REST } from '../spec';
-import { REELS } from '../media';
+import { useMedia } from '../MediaProvider';
+import { useMediaTextures } from '../useMediaTextures';
 import { notesAtRest, TOUR, WORK_STOP } from '../tour';
 import { usePhoneNotes } from '../phoneNotes';
 import { prefersReducedMotion } from '../interact';
@@ -42,7 +43,7 @@ function messageScreen() {
 
 function PhoneModel({ mobile, wake }: { mobile: boolean; wake: { current: number } }) {
   const { scene } = useGLTF('/studio/desk-phone.glb');
-  const poster = useTexture(REELS[0].poster);
+  const [poster] = useMediaTextures([useMedia().reels[0].poster]);
   poster.colorSpace = SRGBColorSpace;
   const messages = useMemo(messageScreen, []);
   const screen = useRef<MeshBasicMaterial>(null);

@@ -2,18 +2,18 @@
 
 import { Suspense, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
-import { useTexture } from '@react-three/drei';
+import { useMediaTextures } from '../useMediaTextures';
 import { MathUtils, SRGBColorSpace, type Group } from 'three';
 import { Panel, plain } from '../kit';
 import { INSTANT_CAMERA } from '../spec';
-import { PRINTS as photos } from '../media';
+import { useMedia } from '../MediaProvider';
 import { useLightbox } from '../hud/Lightbox';
 import { goToStop, useStudioUI } from '../stops';
 import { useStudioView } from '../views';
 import { TOUR } from '../tour';
 import { prefersReducedMotion } from '../interact';
 
-const sources = photos.map(photo => photo.thumbnail);
+
 const interval = 1.65;
 const printWidth = 0.14;
 const printLength = 0.17;
@@ -23,7 +23,8 @@ const paper = plain('#eee8d9', 0.88);
 const rim = plain('#646966', 0.33, 0.65);
 
 function Prints() {
-  const textures = useTexture(sources);
+  const { prints: photos } = useMedia();
+  const textures = useMediaTextures(photos.map(photo => photo.thumbnail));
   const prints = useRef<(Group | null)[]>([]);
   const elapsed = useRef(0);
   const active = useRef(false);

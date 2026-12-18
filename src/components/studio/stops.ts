@@ -198,22 +198,6 @@ export const SERVICES = [
   { title: 'VFX', points: ['Compositing, tracking and cleanup.'] },
 ];
 
-export const ARCHIVE = [
-  '/images/Images_1/IMG_0227.JPG',
-  '/images/Images_1/IMG_3035.jpg',
-  '/images/Images_1/IMG_6195.PNG',
-  '/images/Images_1/IMG_7011 (1).PNG',
-  '/images/Images_1/IMG_7012.PNG',
-  '/images/Images_1/IMG_7013.PNG',
-  '/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.02 AM.jpeg',
-  '/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM (1).jpeg',
-  '/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM (2).jpeg',
-  '/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM.jpeg',
-  '/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.05 AM.jpeg',
-  '/images/IMG_5775.PNG',
-  '/images/IMG_6471.jpg',
-];
-
 export { reviews as FEEDBACK } from '../../../components/reviews';
 
 // Dev-only handle for the offline render script and console debugging.

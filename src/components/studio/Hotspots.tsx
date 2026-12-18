@@ -15,7 +15,6 @@ import { Html } from '@react-three/drei';
 import type { ThreeEvent } from '@react-three/fiber';
 import { MONITOR as MON, BADGE, INSTANT_CAMERA, PHONE_REST, WARDROBE as WD, ENVELOPE as E, AVATAR, HALF_D } from './spec';
 import { useAmbience } from './ambience';
-import { useMobileFilm } from './mobileFilm';
 import { STOP_BY_ID, goToStop, useStop, useStudioUI, type StopId } from './stops';
 import styles from './hud/studio.module.css';
 
@@ -129,7 +128,6 @@ function Greeting() {
 }
 
 export default function Hotspots() {
-  const mobile = useMobileFilm();
   const stop = useStop();
   const hover = useStudioUI((s) => s.hover);
   const overview = useStudioUI(s => s.presented === 'home');
@@ -154,7 +152,7 @@ export default function Hotspots() {
       ))}
 
       {live && overview && VOLUMES.map(v => <Pin key={v.id} v={v} highlighted={hover === v.id} />)}
-      {live && overview && mobile && <Greeting />}
+      {live && overview && <Greeting />}
     </group>
   );
 }

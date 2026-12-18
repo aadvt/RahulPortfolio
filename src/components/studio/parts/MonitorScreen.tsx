@@ -21,7 +21,8 @@ import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { MONITOR as MON, C } from '../spec';
 import { plain, glow, Slab } from '../kit';
 import { screenTexture } from '../textures';
-import { REELS, embedSrc } from '../media';
+import { useMedia } from '../MediaProvider';
+import { embedSrc } from '../media';
 import { useMonitor } from '../monitor';
 import { useStudioView } from '../views';
 import { useStudioUI } from '../stops';
@@ -87,10 +88,9 @@ export function useVimeoSdk(active: boolean) {
 const PX_W = 1474;
 const PX_H = 600;
 const BAR_H = 36;
-const CTL_H = 76;
-const SIDE_W = 268;
-const STAGE_W = PX_W - SIDE_W;
-const STAGE_H = PX_H - BAR_H - CTL_H;
+const CTL_H = 174;
+const SIDE_W = 255;
+const INSPECT_W = 220;
 
 /**
  * A master stored on its side goes in a box the size of the stage *turned
@@ -102,8 +102,8 @@ const rotStyle = (deg: number): React.CSSProperties => ({
   inset: 'auto',
   top: '50%',
   left: '50%',
-  width: STAGE_H,
-  height: STAGE_W,
+  width: '100cqh',
+  height: '100cqw',
   transform: `translate(-50%,-50%) rotate(${deg}deg)`,
   transformOrigin: 'center center',
 });
@@ -115,6 +115,7 @@ const clock = (s: number) => {
 };
 
 function ReelPlayer({ onSleep }: { onSleep: () => void }) {
+  const { reels: REELS } = useMedia();
   const { track, setTrack } = useMonitor();
   const sdk = useVimeoSdk(true);
 
@@ -293,6 +294,9 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
       {/* ---------- title bar ---------- */}
       <header className="rmBar">
+        <b className="rmApp">Pr</b>
+        <span className="rmWorkspace">Editing</span>
+        <span className="rmProject">Portfolio / Sequence {String(track + 1).padStart(2, '0')}</span>
         <button type="button" className="rmExit" onClick={onSleep}>Back to room</button>
       </header>
 
@@ -300,7 +304,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
         {/* ---------- playlist ---------- */}
         <aside className="rmList">
           <div className="rmListHead">
-            PROJECTS <span>{REELS.length}</span>
+            Project: Films <span>{REELS.length}</span>
           </div>
           <div className="rmScroll">
             {REELS.map((r, i) => (
@@ -331,6 +335,7 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
 
         {/* ---------- stage ---------- */}
         <section className="rmStage">
+          <div className="rmCanvas">
           <iframe
             ref={iframeRef}
             src={embedSrc(REELS[booted].id)}
@@ -347,11 +352,35 @@ function ReelPlayer({ onSleep }: { onSleep: () => void }) {
               {delayed && <a href={`https://vimeo.com/${reel.id}`} target="_blank" rel="noreferrer">Watch on Vimeo ↗</a>}
             </div>
           )}
+          </div>
+          <div className="rmProgram">Program <span>{clock(time)} / {clock(duration)}</span></div>
         </section>
+        <aside className="rmInspector">
+          <div className="rmListHead">Effect Controls</div>
+          <div className="rmProperty">Motion <span>▾</span></div>
+          <div className="rmValue">Scale <span>100%</span></div>
+          <div className="rmValue">Rotation <span>{reel.rotate ?? 0}°</span></div>
+          <div className="rmProperty">Audio <span>▾</span></div>
+          <div className="rmValue">Volume <span>{muted ? 'Muted' : Math.round(volume * 100) + '%'}</span></div>
+          <div className="rmProperty">Playback</div>
+          <div className="rmValue">Status <span>{playing ? 'Playing' : 'Paused'}</span></div>
+        </aside>
       </div>
 
       {/* ---------- transport ---------- */}
       <footer className="rmCtl">
+        <div className="rmTimelineHead">Timeline <span>Sequence {String(track + 1).padStart(2, '0')}</span><span>{clock(time)}</span></div>
+        <div className="rmTimeline">
+          <div className="rmRuler">{Array.from({length: 7}, (_, i) => <span key={i}>{clock((duration || 60) * i / 6)}</span>)}</div>
+          <div className="rmTracks">
+            <span>V1</span><div className="rmClips">
+              {REELS.map((film, i) => <button type="button" key={film.id} aria-pressed={i === track} aria-label={`Switch to film ${i + 1}`} onClick={() => setTrack(i)}>
+                <img src={film.poster} alt="" /><b>Film {String(i + 1).padStart(2,'0')}</b>
+              </button>)}
+            </div>
+            <span>A1</span><div className="rmAudioTrack">{REELS.map((film,i)=><button type="button" key={film.id} aria-label={`Select film ${i+1}`} aria-pressed={i===track} onClick={()=>setTrack(i)}><span>Audio {i+1}</span></button>)}</div>
+          </div>
+        </div>
         <div className="rmSeek">
           <span className="rmBuf" style={{ width: `${buffered * 100}%` }} />
           <span className="rmPlay" style={{ width: `${pct}%` }} />
@@ -522,6 +551,41 @@ const CSS = /* css */ `
   border-radius:50%;background:#b750ff;}
 .rmVol::-moz-range-track{height:3px;border-radius:2px;background:#2a2338;}
 .rmVol::-moz-range-thumb{width:9px;height:9px;border:0;border-radius:50%;background:#b750ff;}
+
+.rmOS{font-family:Arial,sans-serif;font-size:16px;letter-spacing:0;color:#d1d2d5;background:#252628;}
+.rmBar{background:#202123;border-color:#111;gap:18px;}
+.rmApp{display:grid;place-items:center;width:27px;height:27px;border-radius:4px;background:#382858;color:#cabaff;font-size:19px;}
+.rmWorkspace{color:#fff;border-bottom:2px solid #63aaff;padding:7px 0;font-weight:600;}
+.rmProject{color:#b6b8bc;font-size:14px;}
+.rmList,.rmInspector{background:#292a2d;border:1px solid #151515;}
+.rmListHead{color:#e7e8ec;background:#343538;font-size:14px;letter-spacing:0;border-bottom:1px solid #111;}
+.rmListHead span{margin-left:auto;color:#aaa;}
+.rmScroll{padding:5px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;align-content:start;}
+.rmItem{flex-direction:column;gap:4px;align-items:stretch;padding:4px;border-radius:2px;}
+.rmThumb{flex:auto;height:68px;border-radius:0;}
+.rmMeta b{font-size:13px;color:#ddd;}
+.rmItem.rmOn{background:#274665;box-shadow:inset 0 0 0 1px #65aaff;}
+.rmStage{display:flex;flex-direction:column;border:2px solid #4b8cca;overflow:hidden;}
+.rmCanvas{position:relative;flex:1;min-height:0;container-type:size;background:#080809;}
+.rmProgram{order:-1;display:flex;justify-content:space-between;background:#38393b;padding:5px 10px;font-size:14px;}
+.rmInspector{width:${INSPECT_W}px;flex:none;}
+.rmProperty,.rmValue{display:flex;justify-content:space-between;padding:9px 12px;border-bottom:1px solid #414144;}
+.rmProperty{color:#f2f2f2;background:#353638;font-size:14px;}
+.rmValue{font-size:13px;}
+.rmValue span{color:#73b4f5;}
+.rmTheatre .rmInspector{display:none;}
+.rmCtl{background:#292a2d;padding:4px 8px;border-top:3px solid #111;}
+.rmTimelineHead{display:flex;gap:24px;font-size:14px;padding:3px 6px;background:#38393c;}
+.rmTimelineHead span:last-child{margin-left:auto;color:#76baff;}
+.rmTimeline{padding:4px 6px;}
+.rmRuler{display:flex;justify-content:space-between;margin-left:40px;color:#9da0a5;font:12px monospace;border-bottom:1px solid #696b70;padding-bottom:4px;}
+.rmTracks{display:grid;grid-template-columns:34px 1fr;gap:3px 6px;align-items:center;font-size:13px;}
+.rmClips,.rmAudioTrack{display:flex;gap:3px;min-width:0;}
+.rmClips button,.rmAudioTrack button{flex:1;min-width:0;background:#375978;border:1px solid #7593b1;display:flex;align-items:center;gap:6px;text-align:left;border-radius:2px;color:#e4ebf1;font-size:13px;overflow:hidden;}
+.rmClips button img{width:52px;height:24px;object-fit:cover;}
+.rmAudioTrack button{background:#345a4c;border-color:#567864;padding:3px 6px;font-size:11px;}
+.rmClips button[aria-pressed=true],.rmAudioTrack button[aria-pressed=true]{border-color:#d6eaff;background:#487eac;}
+.rmSeek{height:12px;}.rmRow{margin-top:1px;}.rmKeys button{height:23px;border-radius:2px;}
 
 `;
 

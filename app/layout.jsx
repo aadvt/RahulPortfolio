@@ -6,7 +6,14 @@ export const metadata = {
     "Rahul, digital designer and art director portfolio showcase featuring immersive WebGL effects and dynamic animations.",
 };
 
-export default function RootLayout({ children }) {
+import MediaProvider from '../src/components/studio/MediaProvider';
+import { readMedia } from './admin/storage';
+import { original } from '../src/components/studio/catalog';
+
+export const dynamic = 'force-dynamic';
+
+export default async function RootLayout({ children }) {
+  const media = await readMedia().catch(() => original);
   return (
     <html lang="en">
       <head>
@@ -17,7 +24,7 @@ export default function RootLayout({ children }) {
           rel="stylesheet"
         />
       </head>
-      <body>{children}</body>
+      <body><MediaProvider data={media}>{children}</MediaProvider></body>
     </html>
   );
 }

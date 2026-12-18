@@ -12,7 +12,7 @@ import { useCallback, useEffect, useRef, useState, type CSSProperties, type Reac
 import { ArrowUpRight, Check, Copy, Mail, PenLine, Play, X } from 'lucide-react';
 import styles from './studio.module.css';
 import { PROFILE, SERVICES, FEEDBACK, goToStop, useStudioUI, type StopId } from '../stops';
-import { REELS } from '../media';
+import { useMedia } from '../MediaProvider';
 import { useMonitor } from '../monitor';
 
 const d = (n: number) => ({ '--d': n }) as CSSProperties;
@@ -22,6 +22,7 @@ const d = (n: number) => ({ '--d': n }) as CSSProperties;
 /* ------------------------------------------------------------------ */
 
 export function WorkContent({ inIndex = false }: { inIndex?: boolean }) {
+  const { reels: REELS } = useMedia();
   const setTrack = useMonitor((s) => s.setTrack);
   const failed = useStudioUI(s => s.failed);
   return (
@@ -140,7 +141,7 @@ export function FeedbackContent() {
 /* ------------------------------------------------------------------ */
 
 export function ArchiveContent() {
-  const films = REELS.slice(1);
+  const { prints: films } = useMedia();
   const [selected, select] = useState(0);
   const [playing, play] = useState(false);
   const film = films[selected];

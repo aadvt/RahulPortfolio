@@ -2,7 +2,8 @@
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, ExternalLink, Pause, Play, Volume2, VolumeX, X } from 'lucide-react';
-import { REELS, type Reel } from '../media';
+import { useMedia } from '../MediaProvider';
+import { type Reel } from '../media';
 import { useMonitor } from '../monitor';
 import { useStudioView } from '../views';
 import { stepStop } from '../stops';
@@ -84,6 +85,7 @@ function ActivePlayer({ film, muted, setMuted }: { film: Reel; muted: boolean; s
 }
 
 export default function MobileFilm() {
+  const { reels: REELS } = useMedia();
   const dialog = useRef<HTMLDialogElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const selected = useMonitor(s => s.track);
@@ -152,7 +154,7 @@ export default function MobileFilm() {
         }}>
         {REELS.map((film, index) => (
           <article key={film.id} className={styles.phoneReel} aria-label={film.name}>
-            <img src={index === 0 ? film.poster : `/studio/reel/${film.id}.webp`} alt="" loading={index === selected ? 'eager' : 'lazy'} />
+            <img src={film.thumbnail} alt="" loading={index === selected ? 'eager' : 'lazy'} />
             {selected === index && <ActivePlayer film={film} muted={muted} setMuted={setMuted} />}
             <div className={styles.phoneReelCredit}>
               <span>{index + 1}/{REELS.length}</span>

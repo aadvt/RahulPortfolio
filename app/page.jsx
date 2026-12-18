@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useMedia } from "../src/components/studio/MediaProvider";
+import { useMemo, useEffect, useRef, useState } from "react";
 import Lenis from "lenis";
 import { motion, useScroll, useTransform, useSpring, useMotionTemplate } from "framer-motion";
 import anime from "animejs";
@@ -49,68 +50,7 @@ const services = [
   },
 ];
 
-const mediaCarouselItems = [
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197831287?background=1&autoplay=1&loop=1&muted=1",
-    title: "DARKTRACE — THE DEFENDERS",
-    className: "media-card-video-landscape",
-    poster: "/images/Images_1/IMG_7013.PNG"
-  },
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197831230?background=1&autoplay=1&loop=1&muted=1",
-    title: "POWERADE — THE ATHLETE'S CODE",
-    className: "media-card-video-landscape",
-    rotate: 270,
-    poster: "/images/Images_1/IMG_7012.PNG"
-  },
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197831232?background=1&autoplay=1&loop=1&muted=1",
-    title: "SUPERBET — BET RESPONSIBLY",
-    className: "media-card-video-landscape",
-    rotate: 270,
-    poster: "/images/Images_1/IMG_7011 (1).PNG"
-  },
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197831233?background=1&autoplay=1&loop=1&muted=1",
-    title: "HARMAN KARDON — SEE / HEAR",
-    className: "media-card-video-portrait",
-    poster: "/images/Images_1/IMG_6195.PNG"
-  },
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197831231?background=1&autoplay=1&loop=1&muted=1",
-    title: "REVOLUT — MAKE YOUR MONEY MOVE",
-    className: "media-card-video-landscape",
-    poster: "/images/Images_1/IMG_3035.jpg"
-  },
-  {
-    type: "video",
-    src: "https://player.vimeo.com/video/1197780573?background=1&autoplay=1&loop=1&muted=1",
-    title: "CINEMATIC SHOWREEL",
-    className: "media-card-video-landscape",
-    poster: "/images/Images_1/IMG_0227.JPG"
-  }
-];
-
-const infiniteGalleryImages = [
-  "/images/Images_1/IMG_0227.JPG",
-  "/images/Images_1/IMG_3035.jpg",
-  "/images/Images_1/IMG_6195.PNG",
-  "/images/Images_1/IMG_7011 (1).PNG",
-  "/images/Images_1/IMG_7012.PNG",
-  "/images/Images_1/IMG_7013.PNG",
-  "/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.02 AM.jpeg",
-  "/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM (1).jpeg",
-  "/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM (2).jpeg",
-  "/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.04 AM.jpeg",
-  "/images/Images_1/WhatsApp Image 2026-06-18 at 12.49.05 AM.jpeg",
-  "/images/IMG_5775.PNG",
-  "/images/IMG_6471.jpg"
-];
+const backgroundVideo = id => `https://player.vimeo.com/video/${id}?background=1&autoplay=1&loop=1&muted=1`;
 
 
 
@@ -382,6 +322,12 @@ function ScrollReveal({ children, delay = 0, variant = "wipe" }) {
 }
 
 export default function Home() {
+  const { reels, photos: infiniteGalleryImages } = useMedia();
+  const mediaCarouselItems = useMemo(() => [...reels.slice(1), reels[0]].map(film => ({
+    type: 'video', src: backgroundVideo(film.id), title: film.name,
+    className: film.id === '1197831233' ? 'media-card-video-portrait' : 'media-card-video-landscape',
+    rotate: film.rotate, poster: film.poster,
+  })), [reels]);
   const [submitText, setSubmitText] = useState("Submit");
   const heroSceneRef = useRef(null);
   const lenisRef = useRef(null);
@@ -1577,7 +1523,7 @@ export default function Home() {
                   <iframe
                     ref={iframeRef}
                     className="theater-video"
-                    src="https://player.vimeo.com/video/1197780573?background=1&autoplay=1&loop=1&muted=1&api=1"
+                    src={backgroundVideo(reels[0].id) + "&api=1"}
                     style={{ width: "100%", height: "100%", border: "none" }}
                     allow="autoplay; fullscreen"
                     title="Cinematic Theater Video"

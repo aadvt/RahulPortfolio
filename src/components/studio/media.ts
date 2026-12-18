@@ -1,9 +1,5 @@
 /**
- * The reel that plays on the studio monitor.
- *
- * These are the same six Vimeo videos the legacy portfolio page carries in its
- * `mediaCarouselItems` array (app/page.jsx) — same ids, same titles, same
- * posters — so the room and the old page never drift apart.
+ * Built-in videos and covers. The published library overrides these defaults.
  */
 
 export type Reel = {
@@ -63,11 +59,6 @@ export const REELS: Reel[] = [
     poster: '/images/Images_1/IMG_3035.jpg',
   },
 ];
-
-export const PRINTS = REELS.slice(1).map((film) => ({
-  ...film,
-  thumbnail: `/studio/reel/${film.id}.webp`,
-}));
 
 /**
  * Our own controls drive playback, so every piece of Vimeo's chrome is off.
